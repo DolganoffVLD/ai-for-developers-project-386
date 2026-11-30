@@ -1,49 +1,49 @@
 # AGENTS.md
 
-Правила для ИИ-агентов, которые работают с этим репозиторием.
+Rules for AI agents working in this repository.
 
-## О проекте
+## About the project
 
-«Календарь звонков» — учебный проект Хекслета: сервис записи на встречи
-по мотивам Cal.com. Требования — сценарий в разделе «Сценарий» файла `README.md`.
+"Календарь звонков" (Call Calendar) is a Hexlet course project: a meeting booking
+service inspired by Cal.com. Requirements live in the «Сценарий» section of `README.md`.
 
-Роли:
-- **владелец** — создаёт типы встреч, задаёт доступность, видит записи;
-- **гость** — открывает публичную ссылку и записывается на свободный слот.
+Roles:
+- **owner** — creates event types, sets availability, sees bookings;
+- **guest** — opens a public link and books a free slot.
 
-Не делаем: регистрацию, подключение внешних календарей, уведомления.
+Out of scope: registration, external calendar integrations, notifications.
 
-## Язык
+## Language
 
-- Ответы, документация, комментарии в коде и сообщения коммитов — на русском.
-- Имена в коде (переменные, функции, файлы) — на английском.
+- Replies to the user, documentation, code comments and commit messages — in Russian.
+- Names in code (variables, functions, files) — in English.
 
 ## Git
 
-- Новая задача — новая ветка от `main` с именем `Vladislav/<тема>`.
-- Небольшие коммиты, сообщение в повелительном наклонении:
+- Each task gets a new branch from `main` named `Vladislav/<topic>`.
+- Keep commits small; write messages in the imperative mood:
   «Добавить форму записи гостя».
-- Изменения попадают в `main` только через pull request.
-- Push, создание и слияние PR — только по просьбе владельца репозитория.
+- Changes reach `main` only through a pull request.
+- Push, create or merge PRs only when the repository owner asks.
 
-## Нельзя трогать
+## Do not touch
 
-- `.github/workflows/hexlet-check.yml` — нельзя удалять, переименовывать и править.
-- Имя репозитория — нельзя менять.
-- Нельзя коммитить секреты: токены, пароли, `.env`.
+- `.github/workflows/hexlet-check.yml` — do not delete, rename or edit it.
+- The repository name — do not change it.
+- Never commit secrets: tokens, passwords, `.env` files.
 
-## Как работать
+## How to work
 
-- Перед изменениями прочитать `README.md` и этот файл.
-- Делать минимальное изменение, которое решает задачу; без лишних абстракций
-  и зависимостей.
-- Если требование неясно или расходится со сценарием в README — спросить,
-  а не додумывать.
-- После изменений проверить результат: запустить тесты и линтер, если они есть,
-  или само приложение.
-- Если поменялось поведение — обновить README.
+- Read `README.md` and this file before making changes.
+- Make the smallest change that solves the task; no extra abstractions
+  or dependencies.
+- If a requirement is unclear or conflicts with the scenario in README — ask
+  instead of guessing.
+- After changes, verify the result: run tests and the linter if they exist,
+  or the app itself.
+- If behavior changes, update README.
 
-## Стек
+## Stack
 
-Пока не выбран. Когда выберем — дописать сюда язык, фреймворк и команды
-установки, запуска, тестов и линтера.
+Not chosen yet. Once it is, add the language, framework and the commands
+for install, run, test and lint here.
