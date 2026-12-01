@@ -15,14 +15,21 @@ Out of scope: registration, external calendar integrations, notifications.
 
 ## Language
 
-- Replies to the user, documentation, code comments and commit messages — in Russian.
+- Replies to the user, docs for people (`README.md`, ADRs, PR descriptions),
+  code comments and commit descriptions — in Russian.
+- Instructions for agents (`AGENTS.md`, `docs/agents/`) — in English.
 - Names in code (variables, functions, files) — in English.
 
 ## Git
 
 - Each task gets a new branch from `main` named `Vladislav/<topic>`.
-- Keep commits small; write messages in the imperative mood:
-  «Добавить форму записи гостя».
+- Keep commits small. Messages follow [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/):
+  `<type>(<scope>): <description>`.
+  - `type` — `feat`, `fix`, `docs`, `refactor`, `test`, `build`, `ci`, `chore`, `perf`, `style`.
+  - `scope` — optional, in English: `booking`, `event-types`, `availability`.
+  - `description` — in Russian, imperative mood, lowercase first letter, no trailing period:
+    `feat(booking): добавить форму записи гостя`.
+  - Breaking change: `!` before the colon (`feat(api)!: ...`) or a `BREAKING CHANGE:` footer.
 - Changes reach `main` only through a pull request.
 - Push, create or merge PRs only when the repository owner asks.
 
