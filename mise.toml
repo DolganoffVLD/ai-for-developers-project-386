@@ -1,0 +1,25 @@
+[tools]
+node = "26.14.0"
+hk = "2.15.0"
+betterleaks = "1.10.1"
+typos = "1.53.0"
+rumdl = "0.3.10"
+jactionlint = "2.7.0"
+shellcheck = "0.11.0"
+"github:agent-sh/agnix" = "0.62.1"
+
+[hooks]
+# После установки инструментов ставим npm-зависимости (commitlint) и git-хуки hk.
+postinstall = { task = "setup" }
+
+[tasks.setup]
+description = "npm-зависимости и git-хуки"
+run = ["npm ci", "hk install --mise"]
+
+[tasks.check]
+description = "Все проверки проекта (то же самое запускает CI)"
+run = "hk check --all"
+
+[tasks.fix]
+description = "Безопасные автоисправления"
+run = "hk fix --all"
