@@ -1,7 +1,10 @@
 amends "hk:/Config.pkl"
 import "hk:/Builtins.pkl"
 
-// Проверки файлов: в pre-commit — по изменённым файлам, в check — по всему проекту
+// При заданном dir маски файлов считаются от этого каталога
+local frontendSources = List("**/*.ts", "**/*.tsx")
+
+// Быстрые проверки: в pre-commit — по изменённым файлам, в check — по всему проекту
 local linters = new Mapping<String, Step> {
   ["typos"] = Builtins.typos
   ["rumdl"] = Builtins.rumdl
@@ -10,6 +13,39 @@ local linters = new Mapping<String, Step> {
   ["agnix"] {
     glob = List("AGENTS.md", "CLAUDE.md", "docs/agents/**", ".claude/**")
     check = "agnix --strict ."
+  }
+  ["vacuum"] = Builtins.vacuum
+  ["hadolint"] = Builtins.hadolint
+  ["golangci-lint"] = Builtins.golangci_lint
+  ["oxlint"] {
+    glob = frontendSources
+    dir = "frontend"
+    check = "npx --no -- oxlint --deny-warnings {{files}}"
+    fix = "npx --no -- oxlint --deny-warnings --fix {{files}}"
+  }
+  ["oxfmt"] {
+    glob = List("**/*.ts", "**/*.tsx", "**/*.json", "**/*.html")
+    dir = "frontend"
+    check = "npx --no -- oxfmt --check {{files}}"
+    fix = "npx --no -- oxfmt {{files}}"
+  }
+}
+
+// Проверки всего проекта: медленнее, поэтому не в pre-commit
+local projectChecks = new Mapping<String, Step> {
+  ["tsc"] {
+    glob = frontendSources
+    dir = "frontend"
+    check = "npm run --silent typecheck"
+  }
+  ["knip"] {
+    glob = List("package.json", "frontend/**")
+    check = "npx --no -- knip"
+  }
+  ["govulncheck"] {
+    glob = List("**/*.go", "go.mod", "go.sum")
+    dir = "backend"
+    check = "govulncheck ./..."
   }
 }
 
@@ -30,11 +66,15 @@ hooks {
     }
   }
   ["pre-push"] {
-    steps = linters
+    steps {
+      ...linters
+      ...projectChecks
+    }
   }
   ["check"] {
     steps {
       ...linters
+      ...projectChecks
       ["betterleaks"] = Builtins.betterleaks
     }
   }

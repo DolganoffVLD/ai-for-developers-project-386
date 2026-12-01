@@ -55,34 +55,61 @@
 
 ## Стек
 
-- Разное
+- **Контракт API** — [TypeSpec](https://typespec.io/) (`api/main.tsp`) →
+  OpenAPI → сгенерированные Go-сервер и TS-клиент.
+- **Бэкенд** — Go, `net/http`,
+  [oapi-codegen](https://github.com/oapi-codegen/oapi-codegen); данные — SQLite
+  ([ADR](docs/adr/0003-sqlite-ephemeral.md)).
+- **Фронтенд** — React, TypeScript, [Vite](https://vite.dev/),
+  [Mantine](https://mantine.dev/), TanStack Query.
+- **Тесты** — `go test`, Vitest, Playwright.
+- **Инструменты** — [mise](https://mise.jdx.dev/) (версии и задачи),
+  [hk](https://hk.jdx.dev/) (git-хуки), проверки по
+  [dev-guardrails](https://github.com/mokevnin/dev-quality-gates).
+- **Деплой** — один Docker-контейнер отдаёт API и SPA
+  ([ADR](docs/adr/0002-single-container.md)).
+
+Решения и их причины — в [docs/adr](docs/adr), термины — в
+[GLOSSARY.md](GLOSSARY.md).
 
 ## Установка
 
-<!-- Опишите установку: клонирование, зависимости, переменные окружения -->
+Нужен [mise](https://mise.jdx.dev/) (`brew install mise`).
 
 ```bash
 git clone https://github.com/DolganoffVLD/ai-for-developers-project-386.git
 cd ai-for-developers-project-386
-mise install   # инструменты, npm-зависимости и git-хуки
+mise install   # инструменты, npm-зависимости, браузер для e2e, git-хуки
 ```
 
-Нужен [mise](https://mise.jdx.dev/) (`brew install mise`).
+## Использование
+
+```bash
+mise run dev        # бэкенд :8080 и фронтенд http://localhost:5173 в фоне
+mise run dev:stop   # остановить
+mise run mock       # мок API по контракту на :4010
+```
+
+Продакшен-сборка в Docker:
+
+```bash
+docker build -t call-calendar .
+docker run --rm -p 8080:8080 call-calendar   # http://localhost:8080
+```
 
 ## Проверки
 
 ```bash
-mise run check   # все проверки — то же запускает CI
+mise run test    # go test и Vitest
+mise run e2e     # Playwright на собранном приложении
+mise run lint    # линтеры, форматтеры, проверка типов
+mise run check   # всё вместе — то же запускает CI на каждый push
 mise run fix     # безопасные автоисправления
 ```
 
 Git-хуки ставятся при `mise install`: перед коммитом проверяются изменённые
 файлы и секреты, сообщение коммита — по
 [Conventional Commits](https://www.conventionalcommits.org/ru/v1.0.0/).
-
-## Использование
-
-<!-- Добавьте примеры запуска и запись asciinema — именно это смотрит работодатель -->
 
 ---
 
