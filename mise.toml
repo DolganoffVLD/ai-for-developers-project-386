@@ -20,6 +20,13 @@ shellcheck = "0.11.0"
 hadolint = "2.15.1"
 "github:agent-sh/agnix" = "0.62.1"
 
+# Значения по умолчанию; .env (см. .env.example) их перекрывает, а без него всё
+# работает как есть — в том числе в CI.
+[env]
+PORT = "8080"
+VITE_PORT = "5173"
+_.file = ".env"
+
 [hooks]
 postinstall = { task = "setup" }
 
@@ -35,15 +42,16 @@ run = [
 
 [daemons.backend]
 run = "mise watch --restart backend:serve"
-ready_port = 8080
+# ready_port не умеет брать порт из переменных окружения, поэтому проверяем командой.
+ready_cmd = "curl -sf http://127.0.0.1:$PORT/api/health"
 
 [daemons.frontend]
-run = "npm run dev -w frontend -- --host 127.0.0.1 --port 5173 --strictPort"
-ready_port = 5173
+run = "npm run dev -w frontend -- --host 127.0.0.1 --port $VITE_PORT --strictPort"
+ready_cmd = "curl -sf http://127.0.0.1:$VITE_PORT/"
 depends = ["backend"]
 
 [tasks.dev]
-description = "Запустить бэкенд и фронтенд в фоне (http://localhost:5173)"
+description = "Запустить бэкенд и фронтенд в фоне (порты из PORT и VITE_PORT)"
 run = ["mise daemons start backend frontend", "mise daemons urls"]
 
 [tasks."dev:stop"]
@@ -51,7 +59,7 @@ description = "Остановить локальный запуск"
 run = "mise daemons stop backend frontend"
 
 [tasks."backend:serve"]
-description = "Go-сервер на :8080 (перезапускается при изменении .go)"
+description = "Go-сервер на порту PORT (перезапускается при изменении .go)"
 dir = "backend"
 sources = ["**/*.go", "go.mod"]
 run = "go run ./cmd/server"
