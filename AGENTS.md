@@ -53,8 +53,12 @@ Generated, never edit by hand: `api/openapi.yaml`,
   approval.
 - Make the smallest change that solves the task. If a requirement is unclear
   or conflicts with README, ask. If behavior changes, update README.
-- Out of scope until decided: registration and authentication, external
-  calendars, notifications.
+- Owners register (simple, no email confirmation or password reset — see
+  `docs/adr/0004-simple-owner-registration.md`); guests book without an
+  account. Out of scope: external calendars, notifications.
+- Configuration comes from environment variables. Defaults live in the
+  `[env]` section of `mise.toml`; local overrides go in `.env` (git-ignored,
+  loaded by mise). Every new variable is added to `.env.example`.
 
 ## Agent skills
 
