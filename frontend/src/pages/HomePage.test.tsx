@@ -5,7 +5,7 @@ import { expect, test } from "vitest";
 
 import { HomePage } from "./HomePage";
 
-test("главная ведёт гостя на страницу записи", () => {
+test("главная ведёт гостя к записи на встречу", () => {
   render(
     <MantineProvider>
       <MemoryRouter>
