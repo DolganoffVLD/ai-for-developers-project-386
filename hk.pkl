@@ -1,0 +1,45 @@
+amends "hk:/Config.pkl"
+import "hk:/Builtins.pkl"
+
+// Проверки файлов: в pre-commit — по изменённым файлам, в check — по всему проекту
+local linters = new Mapping<String, Step> {
+  ["typos"] = Builtins.typos
+  ["rumdl"] = Builtins.rumdl
+  ["rumdl-format"] = Builtins.rumdl_format
+  ["jactionlint"] = Builtins.jactionlint
+  ["agnix"] {
+    glob = List("AGENTS.md", "CLAUDE.md", "docs/agents/**", ".claude/**")
+    check = "agnix --strict ."
+  }
+}
+
+hooks {
+  ["pre-commit"] {
+    fix = true
+    stash = "git"
+    steps {
+      ...linters
+      ["betterleaks"] = (Builtins.betterleaks) { scan = "staged" }
+    }
+  }
+  ["commit-msg"] {
+    steps {
+      ["commitlint"] {
+        check = "npx --no -- commitlint --edit {{commit_msg_file}}"
+      }
+    }
+  }
+  ["pre-push"] {
+    steps = linters
+  }
+  ["check"] {
+    steps {
+      ...linters
+      ["betterleaks"] = Builtins.betterleaks
+    }
+  }
+  ["fix"] {
+    fix = true
+    steps = linters
+  }
+}
