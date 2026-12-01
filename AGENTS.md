@@ -1,90 +1,65 @@
 # AGENTS.md
 
-Rules for AI agents working in this repository.
+"Календарь звонков" — Hexlet course project, a Cal.com-like booking service.
+Requirements: «Сценарий» in `README.md`. Domain terms: `GLOSSARY.md`.
+Decisions: `docs/adr/`.
 
-## About the project
+## Commands
 
-"Календарь звонков" (Call Calendar) is a Hexlet course project: a meeting
-booking service inspired by Cal.com. Requirements live in the «Сценарий» section
-of `README.md`.
+Tool versions are pinned in `mise.toml`.
 
-Roles:
+| Command | What it does |
+|---|---|
+| `mise install` | Tools, npm dependencies, Playwright browser, git hooks |
+| `mise run dev` | Backend :8080 and Vite :5173 as background daemons; `mise run dev:stop` stops them |
+| `mise run gen` | Regenerate `api/openapi.yaml`, Go server and TS client from `api/main.tsp` |
+| `mise run test` | `go test` and vitest |
+| `mise run e2e` | Build the app and run Playwright against it |
+| `mise run lint` | All linters, formatters and type checks (`hk check --all`) |
+| `mise run check` | Everything above plus the generated-code check; CI runs the same command |
+| `mise run fix` | Safe autofixes |
 
-- **owner** — creates event types, sets availability, sees bookings;
-- **guest** — opens a public link and books a free slot.
+A change is done only when `mise run check` passes.
 
-Out of scope: registration, external calendar integrations, notifications.
+## Layout
 
-## Language
+- `api/main.tsp` — the API contract (TypeSpec). Change the API here first,
+  then `mise run gen`.
+- `backend/` — Go: `cmd/server` entry point, `internal/api` handlers,
+  `internal/app` routing, `internal/web` embedded SPA.
+- `frontend/` — React + Vite + Mantine; `e2e/` holds Playwright tests.
+- `Dockerfile` — one container serving `/api` and the SPA on `$PORT`.
 
-- Replies to the user, docs for people (`README.md`, ADRs, PR descriptions),
-  code comments and commit descriptions — in Russian.
-- Instructions for agents (`AGENTS.md`, `docs/agents/`) — in English.
-- Names in code (variables, functions, files) — in English.
+Generated, never edit by hand: `api/openapi.yaml`,
+`backend/internal/api/api.gen.go`, `frontend/src/api/schema.d.ts`,
+`package-lock.json`, `backend/go.sum`.
 
-## Git
+## Rules
 
-- Each task gets a new branch from `main` named `Vladislav/<topic>`.
-- Keep commits small. Messages follow
+- Language: replies, docs for people (README, ADRs, PRs), code comments and
+  commit descriptions in Russian; agent instructions (`AGENTS.md`,
+  `docs/agents/`) and code identifiers in English.
+- Commits follow
   [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/):
-  `<type>(<scope>): <description>`.
-  - `type` — `feat`, `fix`, `docs`, `refactor`, `test`, `build`, `ci`, `chore`,
-    `perf`, `style`.
-  - `scope` — optional, in English: `booking`, `event-types`, `availability`.
-  - `description` — in Russian, imperative mood, lowercase first letter, no
-    trailing period: `feat(booking): добавить форму записи гостя`.
-  - Breaking change: `!` before the colon (`feat(api)!: ...`) or a
-    `BREAKING CHANGE:` footer.
-- Changes reach `main` only through a pull request.
-- Push, create or merge PRs only when the repository owner asks.
-
-## Do not touch
-
-- `.github/workflows/hexlet-check.yml` — do not delete, rename or edit it.
-- The repository name — do not change it.
-- Never commit secrets: tokens, passwords, `.env` files.
-
-## How to work
-
-- Read `README.md` and this file before making changes.
-- Make the smallest change that solves the task; no extra abstractions
-  or dependencies.
-- If a requirement is unclear or conflicts with the scenario in README — ask
-  instead of guessing.
-- After changes, verify the result: `mise run check` must pass before a change
-  is done; also run tests or the app itself when they exist.
-- If behavior changes, update README.
-
-## Checks
-
-- Tools and their versions are pinned in `mise.toml`. Setup: `mise install`
-  (installs tools, npm dependencies and git hooks).
-- `mise run check` runs every check; CI (`.github/workflows/check.yml`) runs the
-  same command. `mise run fix` applies safe autofixes.
-- Git hooks (`hk.pkl`): `pre-commit` — linters on staged files and secret scan,
-  `commit-msg` — commitlint, `pre-push` — linters on the whole project.
-- Never disable a lint rule to get a change through. An exception is narrow (one
-  path, one rule), carries a reason in a comment and needs the owner's approval.
-- `package-lock.json` is generated: change it only through `npm`, never by hand.
-
-## Stack
-
-Not chosen yet. Once it is, add the language, framework and the commands for
-run, test and lint here.
+  `<type>(<scope>): <description>`, description in Russian, imperative,
+  lowercase, no trailing period — `feat(booking): добавить форму записи гостя`.
+- Each task gets a branch from `main` named `Vladislav/<topic>`; changes reach
+  `main` only through a pull request. Push and create or merge PRs only when
+  the owner asks.
+- Do not edit, rename or delete `.github/workflows/hexlet-check.yml`; do not
+  rename the repository; never commit secrets or `.env` files.
+- Never disable a lint rule to get a change through. An exception is narrow
+  (one path, one rule), has a reason in a comment and needs the owner's
+  approval.
+- Make the smallest change that solves the task. If a requirement is unclear
+  or conflicts with README, ask. If behavior changes, update README.
+- Out of scope until decided: registration and authentication, external
+  calendars, notifications.
 
 ## Agent skills
 
-### Issue tracker
-
-Issues are tracked in GitHub Issues of this repo (via the `gh` CLI). See
-`docs/agents/issue-tracker.md`.
-
-### Triage labels
-
-Default vocabulary: `needs-triage`, `needs-info`, `ready-for-agent`,
-`ready-for-human`, `wontfix`. See `docs/agents/triage-labels.md`.
-
-### Domain docs
-
-Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. See
-`docs/agents/domain.md`.
+- Issue tracker: GitHub Issues via `gh` — `docs/agents/issue-tracker.md`.
+- Triage labels: `needs-triage`, `needs-info`, `ready-for-agent`,
+  `ready-for-human`, `wontfix` — `docs/agents/triage-labels.md`.
+- Domain docs: single-context, `GLOSSARY.md` and `docs/adr/` —
+  `docs/agents/domain.md`.

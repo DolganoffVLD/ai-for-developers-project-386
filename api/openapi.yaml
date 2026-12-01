@@ -1,0 +1,44 @@
+openapi: 3.0.0
+info:
+  title: Календарь звонков
+  description: 'API сервиса записи на встречи: владелец открывает время, гость записывается по публичной ссылке.'
+  version: 0.0.0
+tags:
+  - name: health
+paths:
+  /api/health:
+    get:
+      operationId: getHealth
+      description: Проверка, что сервер запущен.
+      parameters: []
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+              example:
+                status: ok
+      tags:
+        - health
+components:
+  schemas:
+    Health:
+      type: object
+      required:
+        - status
+      properties:
+        status:
+          type: string
+          enum:
+            - ok
+          description: Сервер запущен и отвечает.
+          example: ok
+      description: Состояние сервера.
+      example:
+        status: ok
+servers:
+  - url: /
+    description: Тот же хост, что и SPA
+    variables: {}
