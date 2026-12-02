@@ -2,9 +2,13 @@ import { MantineProvider } from "@mantine/core";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createBrowserRouter, RouterProvider } from "react-router";
 
+import { BookPage } from "./pages/BookPage";
 import { HomePage } from "./pages/HomePage";
 
-const router = createBrowserRouter([{ path: "/", element: <HomePage /> }]);
+const router = createBrowserRouter([
+  { path: "/", element: <HomePage /> },
+  { path: "/book", element: <BookPage /> },
+]);
 
 export function App() {
   const queryClient = new QueryClient();

@@ -1,20 +1,15 @@
-import { Badge, Container, Group, Stack, Text, Title } from "@mantine/core";
-
-import { $api } from "../api/client";
+import { Button, Container, Stack, Text, Title } from "@mantine/core";
+import { Link } from "react-router";
 
 export function HomePage() {
-  const health = $api.useQuery("get", "/api/health");
-
   return (
     <Container size="sm" py="xl">
-      <Stack>
+      <Stack align="flex-start">
         <Title order={1}>Календарь звонков</Title>
-        <Text>Запись на встречи по публичной ссылке.</Text>
-        <Group>
-          {health.isPending && <Badge color="gray">API: проверка…</Badge>}
-          {health.isError && <Badge color="red">API недоступен</Badge>}
-          {health.data && <Badge color="green">API: {health.data.status}</Badge>}
-        </Group>
+        <Text>Выберите свободное время и запишитесь на встречу — без регистрации.</Text>
+        <Button component={Link} to="/book">
+          Записаться
+        </Button>
       </Stack>
     </Container>
   );

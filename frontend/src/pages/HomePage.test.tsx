@@ -1,39 +1,19 @@
 import { MantineProvider } from "@mantine/core";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
-import { afterEach, expect, test, vi } from "vitest";
+import { MemoryRouter } from "react-router";
+import { expect, test } from "vitest";
 
 import { HomePage } from "./HomePage";
 
-afterEach(() => {
-  vi.unstubAllGlobals();
-});
-
-function renderPage() {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+test("главная ведёт гостя к записи на встречу", () => {
   render(
     <MantineProvider>
-      <QueryClientProvider client={queryClient}>
+      <MemoryRouter>
         <HomePage />
-      </QueryClientProvider>
+      </MemoryRouter>
     </MantineProvider>,
   );
-}
 
-test("показывает, что API работает", async () => {
-  vi.stubGlobal(
-    "fetch",
-    vi.fn(async () => Response.json({ status: "ok" })),
-  );
-  renderPage();
-  expect(await screen.findByText("API: ok")).toBeInTheDocument();
-});
-
-test("показывает, что API недоступен", async () => {
-  vi.stubGlobal(
-    "fetch",
-    vi.fn(async () => new Response(null, { status: 500 })),
-  );
-  renderPage();
-  expect(await screen.findByText("API недоступен")).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "Календарь звонков" })).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Записаться" })).toHaveAttribute("href", "/book");
 });

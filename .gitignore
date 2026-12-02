@@ -5,3 +5,4 @@ frontend/test-results/
 frontend/playwright-report/
 backend/internal/web/dist/*
 !backend/internal/web/dist/.gitkeep
+.env
