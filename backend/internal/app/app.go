@@ -2,6 +2,7 @@
 package app
 
 import (
+	"database/sql"
 	"fmt"
 	"io/fs"
 	"net/http"
@@ -12,8 +13,9 @@ import (
 	"github.com/DolganoffVLD/ai-for-developers-project-386/backend/internal/web"
 )
 
-// NewHandler отдаёт /api/ по контракту (запросы проверяются по схеме), остальное — SPA из static.
-func NewHandler(static fs.FS) (http.Handler, error) {
+// NewHandler отдаёт /api/ по контракту (запросы проверяются по схеме, данные — в conn),
+// остальное — SPA из static.
+func NewHandler(static fs.FS, conn *sql.DB) (http.Handler, error) {
 	spec, err := api.GetSpec()
 	if err != nil {
 		return nil, fmt.Errorf("load openapi spec: %w", err)
@@ -21,10 +23,10 @@ func NewHandler(static fs.FS) (http.Handler, error) {
 	spec.Servers = nil
 
 	apiMux := http.NewServeMux()
-	api.HandlerFromMux(api.NewStrictHandlerWithOptions(api.Server{}, nil, api.StrictOptions()), apiMux)
+	api.HandlerFromMux(api.NewStrictHandlerWithOptions(api.NewServer(conn), nil, api.StrictOptions()), apiMux)
 
 	mux := http.NewServeMux()
-	mux.Handle("/api/", middleware.OapiRequestValidator(spec)(apiMux))
+	mux.Handle("/api/", middleware.OapiRequestValidatorWithOptions(spec, validationOptions())(apiMux))
 	mux.Handle("/", web.Handler(static))
 	return mux, nil
 }
