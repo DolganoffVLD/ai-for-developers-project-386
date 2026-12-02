@@ -8,7 +8,6 @@ go = "1.27.4"
 "go:github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen" = "2.9.0"
 golangci-lint = "2.15.0"
 "go:golang.org/x/vuln/cmd/govulncheck" = "1.10.0"
-sqlc = "1.31.1"
 vacuum = "0.43.0"
 watchexec = "2.8.0"
 pitchfork = "2.36.0"
@@ -69,7 +68,7 @@ run = "go run ./cmd/server"
 # --- Сборка и генерация ---
 
 [tasks.gen]
-description = "Сгенерировать OpenAPI, Go-сервер и TS-клиент из api/main.tsp, запросы к базе — sqlc"
+description = "Сгенерировать OpenAPI, Go-сервер и TS-клиент из api/main.tsp"
 run = [
   "npm run gen:api",
   "cd backend && go generate ./...",
@@ -81,7 +80,7 @@ description = "Сгенерированный код совпадает с ко�
 # Сравниваем файлы до и после генерации, а не с индексом git: так проверка
 # не падает локально на ещё не добавленных в индекс изменениях контракта.
 run = """
-files="api/openapi.yaml backend/internal/api/api.gen.go backend/internal/db/*.gen.go frontend/src/api/schema.d.ts"
+files="api/openapi.yaml backend/internal/api/api.gen.go frontend/src/api/schema.d.ts"
 before=$(cat $files | shasum)
 mise run gen
 if [ "$(cat $files | shasum)" != "$before" ]; then

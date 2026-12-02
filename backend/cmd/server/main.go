@@ -1,5 +1,4 @@
-// Команда server запускает приложение на 0.0.0.0:$PORT (по умолчанию 8080)
-// с базой SQLite в $DATABASE_PATH (по умолчанию data/app.db).
+// Команда server запускает приложение на 0.0.0.0:$PORT (по умолчанию 8080).
 package main
 
 import (
@@ -14,7 +13,6 @@ import (
 	"time"
 
 	"github.com/DolganoffVLD/ai-for-developers-project-386/backend/internal/app"
-	"github.com/DolganoffVLD/ai-for-developers-project-386/backend/internal/db"
 	"github.com/DolganoffVLD/ai-for-developers-project-386/backend/internal/web"
 )
 
@@ -30,17 +28,7 @@ func run() error {
 	if port == "" {
 		port = "8080"
 	}
-	dbPath := os.Getenv("DATABASE_PATH")
-	if dbPath == "" {
-		dbPath = "data/app.db"
-	}
-	conn, err := db.Open(context.Background(), dbPath)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = conn.Close() }()
-
-	handler, err := app.NewHandler(web.Dist(), conn)
+	handler, err := app.NewHandler(web.Dist())
 	if err != nil {
 		return err
 	}

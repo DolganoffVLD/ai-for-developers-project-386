@@ -12,7 +12,7 @@ Tool versions are pinned in `mise.toml`.
 |---|---|
 | `mise install` | Tools, npm dependencies, Playwright browser, git hooks |
 | `mise run dev` | Backend on `$PORT` (8080) and Vite on `$VITE_PORT` (5173) as background daemons; `mise run dev:stop` stops them |
-| `mise run gen` | Regenerate `api/openapi.yaml`, Go server and TS client from `api/main.tsp`, sqlc queries from `backend/internal/db` |
+| `mise run gen` | Regenerate `api/openapi.yaml`, Go server and TS client from `api/main.tsp` |
 | `mise run test` | `go test` and vitest |
 | `mise run e2e` | Build the app and run Playwright against it |
 | `mise run lint` | All linters, formatters and type checks (`hk check --all`) |
@@ -26,14 +26,12 @@ A change is done only when `mise run check` passes.
 - `api/main.tsp` — the API contract (TypeSpec). Change the API here first,
   then `mise run gen`.
 - `backend/` — Go: `cmd/server` entry point, `internal/api` handlers,
-  `internal/app` routing, `internal/db` SQLite schema and sqlc queries
-  (`schema.sql`, `query.sql`), `internal/web` embedded SPA.
+  `internal/app` routing, `internal/web` embedded SPA.
 - `frontend/` — React + Vite + Mantine; `e2e/` holds Playwright tests.
 - `Dockerfile` — one container serving `/api` and the SPA on `$PORT`.
 
 Generated, never edit by hand: `api/openapi.yaml`,
-`backend/internal/api/api.gen.go`, `backend/internal/db/*.gen.go`,
-`frontend/src/api/schema.d.ts`,
+`backend/internal/api/api.gen.go`, `frontend/src/api/schema.d.ts`,
 `package-lock.json`, `backend/go.sum`.
 
 ## Rules
@@ -59,8 +57,8 @@ Generated, never edit by hand: `api/openapi.yaml`,
   approval.
 - Make the smallest change that solves the task. If a requirement is unclear
   or conflicts with README, ask. If behavior changes, update README.
-- Owners register (simple, no email confirmation or password reset — see
-  `docs/adr/0004-simple-owner-registration.md`); guests book without an
+- The owner is one predefined profile with no registration or login (see
+  `docs/adr/0005-single-predefined-owner.md`); guests book without an
   account. Out of scope: external calendars, notifications.
 - Configuration comes from environment variables. Defaults live in the
   `[env]` section of `mise.toml`; local overrides go in `.env` (git-ignored,
