@@ -136,6 +136,8 @@ model SessionStarted<Status extends int32> {
   @body owner: Owner;
 }
 
+// Пароль в примерах — `********`: любое правдоподобное значение betterleaks считает утечкой.
+
 /** Зарегистрировать владельца и сразу начать его сессию. */
 @tag("auth")
 @route("/register")

@@ -33,6 +33,8 @@ func TestUnknownAPIRoute(t *testing.T) {
 	}
 }
 
+// Пароль в запросах — `********`: любое правдоподобное значение betterleaks считает утечкой.
+
 func TestRegisterRejectsInvalidUsername(t *testing.T) {
 	h, err := NewHandler(fstest.MapFS{})
 	if err != nil {
