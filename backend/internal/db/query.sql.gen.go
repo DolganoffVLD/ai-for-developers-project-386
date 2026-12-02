@@ -40,6 +40,22 @@ func (q *Queries) CreateEventType(ctx context.Context, arg CreateEventTypeParams
 	return i, err
 }
 
+const getEventType = `-- name: GetEventType :one
+SELECT id, title, description, duration_minutes FROM event_types WHERE id = ?
+`
+
+func (q *Queries) GetEventType(ctx context.Context, id string) (EventType, error) {
+	row := q.db.QueryRowContext(ctx, getEventType, id)
+	var i EventType
+	err := row.Scan(
+		&i.ID,
+		&i.Title,
+		&i.Description,
+		&i.DurationMinutes,
+	)
+	return i, err
+}
+
 const listEventTypes = `-- name: ListEventTypes :many
 SELECT id, title, description, duration_minutes FROM event_types ORDER BY rowid
 `

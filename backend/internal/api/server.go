@@ -7,20 +7,23 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/DolganoffVLD/ai-for-developers-project-386/backend/internal/db"
+	"github.com/DolganoffVLD/ai-for-developers-project-386/backend/internal/schedule"
 )
 
 // Server реализует операции контракта.
 type Server struct {
 	queries *db.Queries
+	now     func() time.Time
 }
 
 var _ StrictServerInterface = (*Server)(nil)
 
-// NewServer возвращает сервер, хранящий данные в базе conn.
-func NewServer(conn *sql.DB) *Server {
-	return &Server{queries: db.New(conn)}
+// NewServer возвращает сервер, хранящий данные в базе conn; now сообщает текущий момент.
+func NewServer(conn *sql.DB, now func() time.Time) *Server {
+	return &Server{queries: db.New(conn), now: now}
 }
 
 // errNotImplemented возвращают операции, которые контракт уже описывает, а сервер ещё нет.
@@ -45,9 +48,27 @@ func (*Server) GetHealth(_ context.Context, _ GetHealthRequestObject) (GetHealth
 	return GetHealth200JSONResponse{Status: Ok}, nil
 }
 
-// GetOwner — заглушка.
+// GetOwner отдаёт профиль владельца.
 func (*Server) GetOwner(_ context.Context, _ GetOwnerRequestObject) (GetOwnerResponseObject, error) {
-	return nil, errNotImplemented
+	p := schedule.Owner
+	days := make([]DayOfWeek, 0, len(p.WorkDays))
+	for _, d := range p.WorkDays {
+		days = append(days, DayOfWeek(strings.ToLower(d.String())))
+	}
+	return GetOwner200JSONResponse{
+		Name:              p.Name,
+		TimeZone:          p.Location.String(),
+		WorkDays:          days,
+		WorkDayStart:      timeOfDay(p.DayStart),
+		WorkDayEnd:        timeOfDay(p.DayEnd),
+		SlotStepMinutes:   p.StepMinutes,
+		BookingWindowDays: p.WindowDays,
+	}, nil
+}
+
+// timeOfDay — смещение от полуночи в виде «ЧЧ:ММ».
+func timeOfDay(d time.Duration) TimeOfDay {
+	return fmt.Sprintf("%02d:%02d", int(d.Hours()), int(d.Minutes())%60)
 }
 
 // ListEventTypes возвращает все типы встреч в порядке создания.
@@ -103,14 +124,36 @@ func eventTypeFromDB(row db.EventType) EventType {
 	return t
 }
 
-// GetEventType — заглушка.
-func (*Server) GetEventType(_ context.Context, _ GetEventTypeRequestObject) (GetEventTypeResponseObject, error) {
-	return nil, errNotImplemented
+var errEventTypeNotFound = NotFoundError{Message: "Тип встречи не найден"}
+
+// GetEventType возвращает тип встречи по id.
+func (s *Server) GetEventType(ctx context.Context, request GetEventTypeRequestObject) (GetEventTypeResponseObject, error) {
+	row, err := s.queries.GetEventType(ctx, request.Id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return GetEventType404JSONResponse(errEventTypeNotFound), nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("get event type: %w", err)
+	}
+	return GetEventType200JSONResponse(eventTypeFromDB(row)), nil
 }
 
-// ListSlots — заглушка.
-func (*Server) ListSlots(_ context.Context, _ ListSlotsRequestObject) (ListSlotsResponseObject, error) {
-	return nil, errNotImplemented
+// ListSlots возвращает свободные слоты типа встречи в окне записи на текущий момент.
+func (s *Server) ListSlots(ctx context.Context, request ListSlotsRequestObject) (ListSlotsResponseObject, error) {
+	row, err := s.queries.GetEventType(ctx, request.Id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return ListSlots404JSONResponse(errEventTypeNotFound), nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("get event type: %w", err)
+	}
+	// Бронирований пока нет — занятых интервалов тоже.
+	free := schedule.FreeSlots(schedule.Owner, time.Duration(row.DurationMinutes)*time.Minute, s.now(), nil)
+	slots := ListSlots200JSONResponse{}
+	for _, f := range free {
+		slots = append(slots, Slot{Start: f.Start.UTC(), End: f.End.UTC()})
+	}
+	return slots, nil
 }
 
 // CreateBooking — заглушка.

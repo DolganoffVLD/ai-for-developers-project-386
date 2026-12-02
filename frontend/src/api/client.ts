@@ -4,11 +4,33 @@ import type { components } from "./schema";
 type Schemas = components["schemas"];
 
 export type EventType = Schemas["EventType"];
+export type Owner = Schemas["Owner"];
+export type Slot = Schemas["Slot"];
 
-export async function listEventTypes(): Promise<EventType[]> {
-  const response = await fetch("/api/event-types");
-  if (!response.ok) throw new Error(`GET /api/event-types: ${response.status}`);
-  return (await response.json()) as EventType[];
+async function get<T>(path: string): Promise<T> {
+  const response = await fetch(path);
+  if (!response.ok) throw new Error(`GET ${path}: ${response.status}`);
+  return (await response.json()) as T;
+}
+
+export function listEventTypes(): Promise<EventType[]> {
+  return get("/api/event-types");
+}
+
+export function getOwner(): Promise<Owner> {
+  return get("/api/owner");
+}
+
+// getEventType возвращает null, если типа встречи с таким id нет.
+export async function getEventType(id: string): Promise<EventType | null> {
+  const response = await fetch(`/api/event-types/${encodeURIComponent(id)}`);
+  if (response.status === 404) return null;
+  if (!response.ok) throw new Error(`GET /api/event-types/${id}: ${response.status}`);
+  return (await response.json()) as EventType;
+}
+
+export function listSlots(id: string): Promise<Slot[]> {
+  return get(`/api/event-types/${encodeURIComponent(id)}/slots`);
 }
 
 // Сообщения об ошибках по полям формы; form — ошибка, не относящаяся к полю.

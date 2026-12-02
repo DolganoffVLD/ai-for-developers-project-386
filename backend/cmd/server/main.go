@@ -40,7 +40,7 @@ func run() error {
 	}
 	defer func() { _ = conn.Close() }()
 
-	handler, err := app.NewHandler(web.Dist(), conn)
+	handler, err := app.NewHandler(web.Dist(), conn, time.Now)
 	if err != nil {
 		return err
 	}
