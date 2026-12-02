@@ -20,4 +20,8 @@ test("владелец регистрируется и попадает на /me
   // Сессия в cookie: после перезагрузки владелец всё ещё вошёл.
   await page.reload();
   await expect(page.getByText(`Вы вошли как Иван Петров (@${username})`)).toBeVisible();
+
+  // В шапке главной вошедший владелец видит своё имя со ссылкой на /me.
+  await page.goto("/");
+  await expect(page.getByRole("link", { name: "Иван Петров" })).toHaveAttribute("href", "/me");
 });
