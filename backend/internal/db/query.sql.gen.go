@@ -9,6 +9,47 @@ import (
 	"context"
 )
 
+const createBookingIfFree = `-- name: CreateBookingIfFree :one
+INSERT INTO bookings (event_type_id, start_at, end_at, guest_name, guest_email, created_at)
+SELECT ?1, ?2, ?3, ?4, ?5, ?6
+WHERE NOT EXISTS (
+  SELECT 1 FROM bookings b
+  WHERE b.start_at < ?3 AND ?2 < b.end_at
+)
+RETURNING id, event_type_id, start_at, end_at, guest_name, guest_email, created_at
+`
+
+type CreateBookingIfFreeParams struct {
+	EventTypeID string
+	StartAt     int64
+	EndAt       int64
+	GuestName   string
+	GuestEmail  string
+	CreatedAt   int64
+}
+
+func (q *Queries) CreateBookingIfFree(ctx context.Context, arg CreateBookingIfFreeParams) (Booking, error) {
+	row := q.db.QueryRowContext(ctx, createBookingIfFree,
+		arg.EventTypeID,
+		arg.StartAt,
+		arg.EndAt,
+		arg.GuestName,
+		arg.GuestEmail,
+		arg.CreatedAt,
+	)
+	var i Booking
+	err := row.Scan(
+		&i.ID,
+		&i.EventTypeID,
+		&i.StartAt,
+		&i.EndAt,
+		&i.GuestName,
+		&i.GuestEmail,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
 const createEventType = `-- name: CreateEventType :one
 INSERT INTO event_types (id, title, description, duration_minutes)
 VALUES (?, ?, ?, ?)
@@ -54,6 +95,38 @@ func (q *Queries) GetEventType(ctx context.Context, id string) (EventType, error
 		&i.DurationMinutes,
 	)
 	return i, err
+}
+
+const listBusyIntervals = `-- name: ListBusyIntervals :many
+SELECT start_at, end_at FROM bookings WHERE end_at > ?1 ORDER BY start_at
+`
+
+type ListBusyIntervalsRow struct {
+	StartAt int64
+	EndAt   int64
+}
+
+func (q *Queries) ListBusyIntervals(ctx context.Context, now int64) ([]ListBusyIntervalsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listBusyIntervals, now)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListBusyIntervalsRow
+	for rows.Next() {
+		var i ListBusyIntervalsRow
+		if err := rows.Scan(&i.StartAt, &i.EndAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listEventTypes = `-- name: ListEventTypes :many

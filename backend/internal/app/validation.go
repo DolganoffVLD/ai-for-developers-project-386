@@ -4,7 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
+	"net/mail"
 
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/getkin/kin-openapi/openapi3filter"
@@ -23,6 +25,9 @@ var fieldMessages = []fieldMessage{
 	{"/api/event-types", "title", api.EventTypeTitleMessage},
 	{"/api/event-types", "description", "Описание: до 1000 символов"},
 	{"/api/event-types", "durationMinutes", "Длительность: от 15 до 540 минут, кратно 15"},
+	{"/api/bookings", "start", api.BookingStartMessage},
+	{"/api/bookings", "guestName", api.GuestNameMessage},
+	{"/api/bookings", "guestEmail", "Почта: адрес вида name@example.com, до 254 символов"},
 }
 
 const invalidRequestMessage = "Некорректный запрос"
@@ -31,9 +36,30 @@ const invalidRequestMessage = "Некорректный запрос"
 // получает 422 со списком {field, message}.
 func validationOptions() *middleware.Options {
 	return &middleware.Options{
-		Options:              openapi3filter.Options{MultiError: true},
+		Options: openapi3filter.Options{
+			MultiError: true,
+			SchemaValidationOptions: []openapi3.SchemaValidationOption{
+				openapi3.WithStringFormatValidator("email", emailFormat{}),
+			},
+		},
 		ErrorHandlerWithOpts: writeValidationError,
 	}
+}
+
+// emailFormat проверяет формат email: без него kin-openapi формат не проверяет.
+// Разбор тот же, что у сгенерированного типа почты (net/mail), — иначе адрес прошёл бы
+// схему и упал при разборе тела с ответом 400. Адрес с именем («Анна <a@b.c>») не принимаем.
+type emailFormat struct{}
+
+func (emailFormat) Validate(value string) error {
+	addr, err := mail.ParseAddress(value)
+	if err != nil {
+		return fmt.Errorf("invalid email: %w", err)
+	}
+	if addr.Address != value {
+		return errors.New("email must be a bare address")
+	}
+	return nil
 }
 
 func writeValidationError(_ context.Context, err error, w http.ResponseWriter, _ *http.Request, opts middleware.ErrorHandlerOpts) {

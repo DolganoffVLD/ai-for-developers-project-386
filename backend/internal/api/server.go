@@ -147,8 +147,17 @@ func (s *Server) ListSlots(ctx context.Context, request ListSlotsRequestObject) 
 	if err != nil {
 		return nil, fmt.Errorf("get event type: %w", err)
 	}
-	// Бронирований пока нет — занятых интервалов тоже.
-	free := schedule.FreeSlots(schedule.Owner, time.Duration(row.DurationMinutes)*time.Minute, s.now(), nil)
+	now := s.now()
+	// Занятое время — бронирования любого типа, которые ещё не закончились.
+	rows, err := s.queries.ListBusyIntervals(ctx, now.Unix())
+	if err != nil {
+		return nil, fmt.Errorf("list busy intervals: %w", err)
+	}
+	busy := make([]schedule.Interval, 0, len(rows))
+	for _, b := range rows {
+		busy = append(busy, schedule.Interval{Start: time.Unix(b.StartAt, 0), End: time.Unix(b.EndAt, 0)})
+	}
+	free := schedule.FreeSlots(schedule.Owner, time.Duration(row.DurationMinutes)*time.Minute, now, busy)
 	slots := ListSlots200JSONResponse{}
 	for _, f := range free {
 		slots = append(slots, Slot{Start: f.Start.UTC(), End: f.End.UTC()})
@@ -156,9 +165,58 @@ func (s *Server) ListSlots(ctx context.Context, request ListSlotsRequestObject) 
 	return slots, nil
 }
 
-// CreateBooking — заглушка.
-func (*Server) CreateBooking(_ context.Context, _ CreateBookingRequestObject) (CreateBookingResponseObject, error) {
-	return nil, errNotImplemented
+// Ошибки под полями формы записи: и от проверки по схеме, и от сервера.
+const (
+	BookingStartMessage = "Это время недоступно для записи"
+	GuestNameMessage    = "Имя: от 1 до 100 символов"
+)
+
+// CreateBooking записывает гостя на слот; поля уже проверены по схеме контракта.
+func (s *Server) CreateBooking(ctx context.Context, request CreateBookingRequestObject) (CreateBookingResponseObject, error) {
+	body := request.Body
+	eventType, err := s.queries.GetEventType(ctx, body.EventTypeId)
+	if errors.Is(err, sql.ErrNoRows) {
+		return CreateBooking404JSONResponse(errEventTypeNotFound), nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("get event type: %w", err)
+	}
+	name := strings.TrimSpace(body.GuestName)
+	// Схема пропускает имя из одних пробелов: после обрезки оно пустое.
+	if name == "" {
+		return CreateBooking422JSONResponse{Errors: []FieldError{{Field: "guestName", Message: GuestNameMessage}}}, nil
+	}
+	start := body.Start.UTC()
+	duration := time.Duration(eventType.DurationMinutes) * time.Minute
+	if !schedule.Bookable(schedule.Owner, duration, s.now(), start) {
+		return CreateBooking422JSONResponse{Errors: []FieldError{{Field: "start", Message: BookingStartMessage}}}, nil
+	}
+	end := start.Add(duration)
+	row, err := s.queries.CreateBookingIfFree(ctx, db.CreateBookingIfFreeParams{
+		EventTypeID: eventType.ID,
+		StartAt:     start.Unix(),
+		EndAt:       end.Unix(),
+		GuestName:   name,
+		GuestEmail:  strings.ToLower(string(body.GuestEmail)),
+		CreatedAt:   s.now().Unix(),
+	})
+	// Запрос не вставляет бронирование, пересекающее другое, и тогда не возвращает строку.
+	// Проверка и вставка — одна команда SQLite, поэтому это верно и для одновременных
+	// запросов при любом пуле соединений (docs/adr/0006).
+	if errors.Is(err, sql.ErrNoRows) {
+		return CreateBooking409JSONResponse{Message: "Это время уже занято. Выберите другой слот"}, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("create booking: %w", err)
+	}
+	return CreateBooking201JSONResponse{
+		Id:         row.ID,
+		EventType:  eventTypeFromDB(eventType),
+		Start:      time.Unix(row.StartAt, 0).UTC(),
+		End:        time.Unix(row.EndAt, 0).UTC(),
+		GuestName:  row.GuestName,
+		GuestEmail: row.GuestEmail,
+	}, nil
 }
 
 // ListUpcomingBookings — заглушка.
