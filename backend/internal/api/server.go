@@ -2,17 +2,48 @@ package api
 
 import (
 	"context"
+	"crypto/rand"
+	"database/sql"
 	"errors"
+	"fmt"
+	"log/slog"
+	"net"
 	"net/http"
+	"net/mail"
+	"slices"
+	"strings"
+	"time"
+
+	"golang.org/x/crypto/bcrypt"
+
+	"github.com/DolganoffVLD/ai-for-developers-project-386/backend/internal/db"
 )
 
-// Server реализует операции контракта.
-type Server struct{}
+// sessionTTL — сколько владелец остаётся вошедшим.
+const sessionTTL = 30 * 24 * time.Hour
 
-var _ StrictServerInterface = Server{}
+// reservedUsernames совпадают с адресами страниц приложения и не могут быть началом публичной ссылки.
+var reservedUsernames = []string{
+	"api", "book", "login", "register", "logout", "me", "settings", "bookings", "event-types", "assets",
+}
+
+// Server реализует операции контракта.
+type Server struct {
+	queries *db.Queries
+}
+
+var _ StrictServerInterface = (*Server)(nil)
+
+// NewServer возвращает сервер, хранящий данные в базе conn.
+func NewServer(conn *sql.DB) *Server {
+	return &Server{queries: db.New(conn)}
+}
 
 // errNotImplemented — операция уже описана в контракте, но ещё не реализована.
 var errNotImplemented = errors.New("not implemented")
+
+// localhostKey — запрос пришёл на localhost: cookie сессии ставится без Secure.
+type localhostKey struct{}
 
 // StrictOptions — обработчики ошибок для NewStrictHandlerWithOptions:
 // нереализованная операция отвечает 501.
@@ -21,37 +52,166 @@ func StrictOptions() StrictHTTPServerOptions {
 		RequestErrorHandlerFunc: func(w http.ResponseWriter, _ *http.Request, err error) {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 		},
-		ResponseErrorHandlerFunc: func(w http.ResponseWriter, _ *http.Request, err error) {
+		ResponseErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
 			if errors.Is(err, errNotImplemented) {
 				http.Error(w, http.StatusText(http.StatusNotImplemented), http.StatusNotImplemented)
 				return
 			}
-			http.Error(w, err.Error(), http.StatusInternalServerError)
+			slog.Error("request failed", "path", r.URL.Path, "error", err)
+			http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
 		},
 	}
 }
 
+// StrictMiddlewares передают операциям то, что они берут из самого HTTP-запроса.
+func StrictMiddlewares() []StrictMiddlewareFunc {
+	return []StrictMiddlewareFunc{
+		func(next StrictHandlerFunc, _ string) StrictHandlerFunc {
+			return func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+				return next(context.WithValue(ctx, localhostKey{}, isLocalhost(r.Host)), w, r, request)
+			}
+		},
+	}
+}
+
+func isLocalhost(hostport string) bool {
+	host, _, err := net.SplitHostPort(hostport)
+	if err != nil {
+		host = hostport
+	}
+	if host == "localhost" {
+		return true
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
+}
+
 // GetHealth сообщает, что сервер запущен.
-func (Server) GetHealth(_ context.Context, _ GetHealthRequestObject) (GetHealthResponseObject, error) {
+func (*Server) GetHealth(_ context.Context, _ GetHealthRequestObject) (GetHealthResponseObject, error) {
 	return GetHealth200JSONResponse{Status: Ok}, nil
 }
 
-// Register пока не реализована.
-func (Server) Register(_ context.Context, _ RegisterRequestObject) (RegisterResponseObject, error) {
-	return nil, errNotImplemented
+// Register создаёт владельца и сразу начинает его сессию.
+func (s *Server) Register(ctx context.Context, request RegisterRequestObject) (RegisterResponseObject, error) {
+	body := request.Body
+	name := strings.TrimSpace(body.Name)
+	email := strings.ToLower(string(body.Email))
+	username := body.Username
+
+	var fieldErrors []FieldError
+	if name == "" {
+		fieldErrors = append(fieldErrors, FieldError{Field: "name", Message: "Имя: от 1 до 100 символов"})
+	}
+	if !validEmail(email) {
+		fieldErrors = append(fieldErrors, FieldError{Field: "email", Message: "Введите почту в формате name@example.com"})
+	}
+	if slices.Contains(reservedUsernames, username) {
+		fieldErrors = append(fieldErrors, FieldError{Field: "username", Message: "Этот логин зарезервирован, выберите другой"})
+	}
+	// Схема считает символы, а bcrypt принимает не больше 72 байт.
+	if len(body.Password) > 72 {
+		fieldErrors = append(fieldErrors, FieldError{Field: "password", Message: "Пароль: от 8 до 72 символов"})
+	}
+	if fieldErrors != nil {
+		return Register422JSONResponse{Errors: fieldErrors}, nil
+	}
+
+	hash, err := bcrypt.GenerateFromPassword([]byte(body.Password), bcrypt.DefaultCost)
+	if err != nil {
+		return nil, fmt.Errorf("hash password: %w", err)
+	}
+	owner, err := s.queries.CreateOwner(ctx, db.CreateOwnerParams{
+		Name:         name,
+		Email:        email,
+		Username:     username,
+		PasswordHash: string(hash),
+		CreatedAt:    time.Now().Unix(),
+	})
+	if err != nil {
+		// Драйвер не экспортирует коды ограничений в удобном виде — узнаём поле по тексту ошибки.
+		switch {
+		case strings.Contains(err.Error(), "owners.username"):
+			return Register409JSONResponse{Field: Username, Message: "Этот логин уже занят"}, nil
+		case strings.Contains(err.Error(), "owners.email"):
+			return Register409JSONResponse{Field: Email, Message: "Эта почта уже зарегистрирована"}, nil
+		}
+		return nil, fmt.Errorf("create owner: %w", err)
+	}
+
+	cookie, err := s.startSession(ctx, owner.ID)
+	if err != nil {
+		return nil, err
+	}
+	return Register201JSONResponse{
+		Body:    ownerFromDB(owner),
+		Headers: Register201ResponseHeaders{SetCookie: cookie},
+	}, nil
+}
+
+// validEmail дополняет format: email из схемы: адрес без отображаемого имени и с доменом вида example.com.
+func validEmail(email string) bool {
+	addr, err := mail.ParseAddress(email)
+	if err != nil || addr.Address != email {
+		return false
+	}
+	domain := email[strings.LastIndex(email, "@")+1:]
+	return strings.Contains(domain, ".") && !strings.HasPrefix(domain, ".") && !strings.HasSuffix(domain, ".")
+}
+
+// startSession сохраняет новую сессию владельца и возвращает заголовок Set-Cookie для неё.
+func (s *Server) startSession(ctx context.Context, ownerID int64) (string, error) {
+	token := rand.Text()
+	expires := time.Now().Add(sessionTTL)
+	if err := s.queries.CreateSession(ctx, db.CreateSessionParams{
+		Token:     token,
+		OwnerID:   ownerID,
+		ExpiresAt: expires.Unix(),
+	}); err != nil {
+		return "", fmt.Errorf("create session: %w", err)
+	}
+	local, _ := ctx.Value(localhostKey{}).(bool)
+	// Без Secure только на localhost: локально приложение работает по http,
+	// а Safari не принимает там Secure-cookie. Исключение согласовано с владельцем.
+	cookie := http.Cookie{ //nolint:gosec // G124: Secure выключен только на localhost, см. выше
+		Name:     "session",
+		Value:    token,
+		Path:     "/",
+		MaxAge:   int(sessionTTL / time.Second),
+		HttpOnly: true,
+		Secure:   !local,
+		SameSite: http.SameSiteLaxMode,
+	}
+	return cookie.String(), nil
+}
+
+func ownerFromDB(o db.Owner) Owner {
+	return Owner{Name: o.Name, Email: o.Email, Username: o.Username}
 }
 
 // Login пока не реализован.
-func (Server) Login(_ context.Context, _ LoginRequestObject) (LoginResponseObject, error) {
+func (*Server) Login(_ context.Context, _ LoginRequestObject) (LoginResponseObject, error) {
 	return nil, errNotImplemented
 }
 
 // Logout пока не реализован.
-func (Server) Logout(_ context.Context, _ LogoutRequestObject) (LogoutResponseObject, error) {
+func (*Server) Logout(_ context.Context, _ LogoutRequestObject) (LogoutResponseObject, error) {
 	return nil, errNotImplemented
 }
 
-// GetMe пока не реализована.
-func (Server) GetMe(_ context.Context, _ GetMeRequestObject) (GetMeResponseObject, error) {
-	return nil, errNotImplemented
+// GetMe возвращает владельца действующей сессии.
+func (s *Server) GetMe(ctx context.Context, request GetMeRequestObject) (GetMeResponseObject, error) {
+	if request.Params.Session == nil {
+		return GetMe401JSONResponse{Message: "Нужно войти"}, nil
+	}
+	owner, err := s.queries.GetSessionOwner(ctx, db.GetSessionOwnerParams{
+		Token:     *request.Params.Session,
+		ExpiresAt: time.Now().Unix(),
+	})
+	if errors.Is(err, sql.ErrNoRows) {
+		return GetMe401JSONResponse{Message: "Нужно войти"}, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("get session owner: %w", err)
+	}
+	return GetMe200JSONResponse(ownerFromDB(owner)), nil
 }
