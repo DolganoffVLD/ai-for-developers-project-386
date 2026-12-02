@@ -4,11 +4,13 @@ import { createBrowserRouter, RouterProvider } from "react-router";
 
 import { AdminEventTypesPage } from "./pages/AdminEventTypesPage";
 import { BookPage } from "./pages/BookPage";
+import { EventTypePage } from "./pages/EventTypePage";
 import { HomePage } from "./pages/HomePage";
 
 const router = createBrowserRouter([
   { path: "/", element: <HomePage /> },
   { path: "/book", element: <BookPage /> },
+  { path: "/book/:id", element: <EventTypePage /> },
   { path: "/admin/event-types", element: <AdminEventTypesPage /> },
 ]);
 
