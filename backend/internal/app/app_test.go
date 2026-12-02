@@ -80,19 +80,6 @@ func TestHealth(t *testing.T) {
 	}
 }
 
-func TestNotImplementedOperations(t *testing.T) {
-	h := newHandler(t, fstest.MapFS{})
-	cases := []struct{ method, path, body string }{
-		{http.MethodGet, "/api/bookings/upcoming", ""},
-	}
-	for _, c := range cases {
-		rec := send(t, h, c.method, c.path, c.body)
-		if rec.Code != http.StatusNotImplemented {
-			t.Errorf("%s %s = %d %q, want 501", c.method, c.path, rec.Code, rec.Body.String())
-		}
-	}
-}
-
 func TestUnknownAPIRoute(t *testing.T) {
 	h := newHandler(t, fstest.MapFS{"index.html": {Data: []byte("spa")}})
 	rec := send(t, h, http.MethodGet, "/api/missing", "")
