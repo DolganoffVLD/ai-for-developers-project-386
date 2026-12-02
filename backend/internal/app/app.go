@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io/fs"
 	"net/http"
+	"time"
 
 	middleware "github.com/oapi-codegen/nethttp-middleware"
 
@@ -14,8 +15,8 @@ import (
 )
 
 // NewHandler отдаёт /api/ по контракту (запросы проверяются по схеме, данные — в conn),
-// остальное — SPA из static.
-func NewHandler(static fs.FS, conn *sql.DB) (http.Handler, error) {
+// остальное — SPA из static. now сообщает текущий момент: в продакшене — системные часы.
+func NewHandler(static fs.FS, conn *sql.DB, now func() time.Time) (http.Handler, error) {
 	spec, err := api.GetSpec()
 	if err != nil {
 		return nil, fmt.Errorf("load openapi spec: %w", err)
@@ -23,7 +24,7 @@ func NewHandler(static fs.FS, conn *sql.DB) (http.Handler, error) {
 	spec.Servers = nil
 
 	apiMux := http.NewServeMux()
-	api.HandlerFromMux(api.NewStrictHandlerWithOptions(api.NewServer(conn), nil, api.StrictOptions()), apiMux)
+	api.HandlerFromMux(api.NewStrictHandlerWithOptions(api.NewServer(conn, now), nil, api.StrictOptions()), apiMux)
 
 	mux := http.NewServeMux()
 	mux.Handle("/api/", middleware.OapiRequestValidatorWithOptions(spec, validationOptions())(apiMux))

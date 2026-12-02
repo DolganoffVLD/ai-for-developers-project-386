@@ -7,30 +7,40 @@ import (
 	"strings"
 	"testing"
 	"testing/fstest"
+	"time"
 
 	"github.com/DolganoffVLD/ai-for-developers-project-386/backend/internal/db"
 )
 
+// testNow — «сейчас» по умолчанию в тестах: понедельник, 7 декабря 2026, 11:00 по Москве.
+var testNow = time.Date(2026, time.December, 7, 8, 0, 0, 0, time.UTC)
+
 // newHandler собирает приложение поверх настоящего SQLite во временном файле.
 func newHandler(t *testing.T, static fstest.MapFS) http.Handler {
 	t.Helper()
-	return newHandlerWith(t, static, filepath.Join(t.TempDir(), "app.db"))
+	return newHandlerWith(t, static, filepath.Join(t.TempDir(), "app.db"), testNow)
 }
 
 // newHandlerAt собирает приложение поверх базы в файле path — как запуск сервера на ней.
 func newHandlerAt(t *testing.T, path string) http.Handler {
 	t.Helper()
-	return newHandlerWith(t, fstest.MapFS{}, path)
+	return newHandlerWith(t, fstest.MapFS{}, path, testNow)
 }
 
-func newHandlerWith(t *testing.T, static fstest.MapFS, path string) http.Handler {
+// newHandlerNow собирает приложение, для которого «сейчас» — всегда момент now.
+func newHandlerNow(t *testing.T, now time.Time) http.Handler {
+	t.Helper()
+	return newHandlerWith(t, fstest.MapFS{}, filepath.Join(t.TempDir(), "app.db"), now)
+}
+
+func newHandlerWith(t *testing.T, static fstest.MapFS, path string, now time.Time) http.Handler {
 	t.Helper()
 	conn, err := db.Open(t.Context(), path)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = conn.Close() })
-	h, err := NewHandler(static, conn)
+	h, err := NewHandler(static, conn, func() time.Time { return now })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -60,9 +70,6 @@ func TestHealth(t *testing.T) {
 func TestNotImplementedOperations(t *testing.T) {
 	h := newHandler(t, fstest.MapFS{})
 	cases := []struct{ method, path, body string }{
-		{http.MethodGet, "/api/owner", ""},
-		{http.MethodGet, "/api/event-types/consultation", ""},
-		{http.MethodGet, "/api/event-types/consultation/slots", ""},
 		{http.MethodPost, "/api/bookings", `{"eventTypeId":"consultation","start":"2026-12-07T07:00:00Z","guestName":"Анна","guestEmail":"anna@example.com"}`},
 		{http.MethodGet, "/api/bookings/upcoming", ""},
 	}
