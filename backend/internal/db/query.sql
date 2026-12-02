@@ -12,7 +12,7 @@ FROM sessions
 JOIN owners ON owners.id = sessions.owner_id
 WHERE sessions.token = ? AND sessions.expires_at > ?;
 
--- name: GetOwnerByLogin :one
+-- name: GetOwnerByUsernameOrEmail :one
 SELECT * FROM owners WHERE username = sqlc.arg(login) OR email = sqlc.arg(login);
 
 -- name: DeleteSession :exec

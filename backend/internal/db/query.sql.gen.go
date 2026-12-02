@@ -67,12 +67,12 @@ func (q *Queries) DeleteSession(ctx context.Context, token string) error {
 	return err
 }
 
-const getOwnerByLogin = `-- name: GetOwnerByLogin :one
+const getOwnerByUsernameOrEmail = `-- name: GetOwnerByUsernameOrEmail :one
 SELECT id, name, email, username, password_hash, created_at FROM owners WHERE username = ?1 OR email = ?1
 `
 
-func (q *Queries) GetOwnerByLogin(ctx context.Context, login string) (Owner, error) {
-	row := q.db.QueryRowContext(ctx, getOwnerByLogin, login)
+func (q *Queries) GetOwnerByUsernameOrEmail(ctx context.Context, login string) (Owner, error) {
+	row := q.db.QueryRowContext(ctx, getOwnerByUsernameOrEmail, login)
 	var i Owner
 	err := row.Scan(
 		&i.ID,

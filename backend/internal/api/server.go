@@ -27,6 +27,10 @@ var reservedUsernames = []string{
 	"api", "book", "login", "register", "logout", "me", "settings", "bookings", "event-types", "assets",
 }
 
+// dummyHash сравнивается с паролем, когда владелец не найден, чтобы такой ответ
+// занимал столько же времени, сколько ответ на неверный пароль.
+var dummyHash, _ = bcrypt.GenerateFromPassword([]byte("dummy password"), bcrypt.DefaultCost)
+
 // Server реализует операции контракта.
 type Server struct {
 	queries *db.Queries
@@ -164,6 +168,11 @@ func (s *Server) startSession(ctx context.Context, ownerID int64) (string, error
 	return sessionCookie(ctx, token, int(sessionTTL/time.Second)), nil
 }
 
+// clearSessionCookie возвращает заголовок Set-Cookie, стирающий cookie сессии.
+func clearSessionCookie(ctx context.Context) string {
+	return sessionCookie(ctx, "", -1)
+}
+
 // sessionCookie возвращает заголовок Set-Cookie сессии; maxAge < 0 стирает cookie.
 func sessionCookie(ctx context.Context, token string, maxAge int) string {
 	local, _ := ctx.Value(localhostKey{}).(bool)
@@ -189,12 +198,13 @@ func ownerFromDB(o db.Owner) Owner {
 // Неизвестный владелец и неверный пароль дают один и тот же ответ.
 func (s *Server) Login(ctx context.Context, request LoginRequestObject) (LoginResponseObject, error) {
 	wrong := Login401JSONResponse{Message: "Неверный логин или пароль"}
-	owner, err := s.queries.GetOwnerByLogin(ctx, strings.ToLower(request.Body.Login))
+	owner, err := s.queries.GetOwnerByUsernameOrEmail(ctx, strings.ToLower(request.Body.Login))
 	if errors.Is(err, sql.ErrNoRows) {
+		_ = bcrypt.CompareHashAndPassword(dummyHash, []byte(request.Body.Password))
 		return wrong, nil
 	}
 	if err != nil {
-		return nil, fmt.Errorf("get owner by login: %w", err)
+		return nil, fmt.Errorf("get owner by username or email: %w", err)
 	}
 	if bcrypt.CompareHashAndPassword([]byte(owner.PasswordHash), []byte(request.Body.Password)) != nil {
 		return wrong, nil
@@ -218,7 +228,7 @@ func (s *Server) Logout(ctx context.Context, request LogoutRequestObject) (Logou
 		}
 	}
 	return Logout204Response{
-		Headers: Logout204ResponseHeaders{SetCookie: sessionCookie(ctx, "", -1)},
+		Headers: Logout204ResponseHeaders{SetCookie: clearSessionCookie(ctx)},
 	}, nil
 }
 

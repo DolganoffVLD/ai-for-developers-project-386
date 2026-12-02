@@ -12,15 +12,20 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+function json(status: number, body: unknown) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
+}
+
 // stubApi подменяет fetch: «кто я» отвечает владельцем, пока он не вышел.
 function stubApi({ signedIn }: { signedIn: boolean }) {
   let session = signedIn;
   const fetchMock = vi.fn<typeof fetch>(async (input) => {
     const url = input.toString();
     if (url === "/api/me") {
-      return session
-        ? new Response(JSON.stringify(owner), { status: 200 })
-        : new Response(JSON.stringify({ message: "Нужно войти" }), { status: 401 });
+      return session ? json(200, owner) : json(401, { message: "Нужно войти" });
     }
     if (url === "/api/logout") {
       session = false;
