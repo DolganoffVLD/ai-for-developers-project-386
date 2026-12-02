@@ -4,6 +4,101 @@
  */
 
 export interface paths {
+    "/api/bookings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Записаться на слот. Подтверждения владельцем нет: бронирование принимается сразу.
+         *     Проверки по порядку: тип существует (404) → поля валидны (422) → старт допустим —
+         *     на сетке, в рабочий день, внутри рабочих часов и окна, позже текущего момента (422, поле `start`) →
+         *     время не пересекается с другими бронированиями (409).
+         */
+        post: operations["createBooking"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/bookings/upcoming": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Предстоящие встречи для админки: бронирования всех типов, которые ещё не закончились, по возрастанию начала. */
+        get: operations["listUpcomingBookings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/event-types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Все типы встреч владельца — для гостя и для админки. */
+        get: operations["listEventTypes"];
+        put?: never;
+        /** @description Создать тип встречи. */
+        post: operations["createEventType"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/event-types/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Тип встречи по id. */
+        get: operations["getEventType"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/event-types/{id}/slots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Свободные слоты типа встречи в окне записи на текущий момент, по возрастанию начала.
+         *     Старты идут по сетке рабочего дня, начало строго позже текущего момента,
+         *     слоты не пересекаются с бронированиями любого типа. По дням слоты группирует клиент.
+         */
+        get: operations["listSlots"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -21,10 +116,153 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/owner": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Профиль владельца: имя, часовой пояс и правила записи. */
+        get: operations["getOwner"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description Бронирование: принятая запись гостя на слот. */
+        Booking: {
+            /**
+             * Format: int64
+             * @description Идентификатор бронирования.
+             * @example 1
+             */
+            id: number;
+            /**
+             * @description Тип встречи, на который записан гость.
+             * @example {
+             *       "id": "consultation",
+             *       "title": "Консультация",
+             *       "description": "Разберём ваш вопрос за час",
+             *       "durationMinutes": 60
+             *     }
+             */
+            eventType: components["schemas"]["EventType"];
+            /**
+             * Format: date-time
+             * @description Начало, RFC 3339 в UTC.
+             * @example 2026-12-07T07:00:00Z
+             */
+            start: string;
+            /**
+             * Format: date-time
+             * @description Конец: начало плюс длительность типа на момент записи.
+             * @example 2026-12-07T08:00:00Z
+             */
+            end: string;
+            /**
+             * @description Имя гостя.
+             * @example Анна Смирнова
+             */
+            guestName: string;
+            /**
+             * @description Почта гостя в нижнем регистре.
+             * @example anna@example.com
+             */
+            guestEmail: string;
+        };
+        /** @description Запрос противоречит уже сохранённым данным: занят id типа встречи или время. */
+        ConflictError: {
+            /**
+             * @description Поле, к которому относится конфликт; нет, если конфликт не про одно поле (занятое время).
+             * @example id
+             */
+            field?: string;
+            /**
+             * @description Сообщение для показа.
+             * @example Тип встречи с таким id уже есть
+             */
+            message: string;
+        };
+        /** @description Данные гостя для записи на слот. */
+        CreateBookingRequest: {
+            /**
+             * @description Id типа встречи.
+             * @example consultation
+             */
+            eventTypeId: string;
+            /**
+             * Format: date-time
+             * @description Начало выбранного слота, RFC 3339; конец сервер вычисляет по длительности типа.
+             * @example 2026-12-07T07:00:00Z
+             */
+            start: string;
+            /**
+             * @description Имя гостя; пробелы по краям обрезаются.
+             * @example Анна Смирнова
+             */
+            guestName: string;
+            /**
+             * Format: email
+             * @description Почта гостя; хранится в нижнем регистре.
+             * @example anna@example.com
+             */
+            guestEmail: string;
+        };
+        /**
+         * @description День недели.
+         * @enum {string}
+         */
+        DayOfWeek: "monday" | "tuesday" | "wednesday" | "thursday" | "friday" | "saturday" | "sunday";
+        /** @description Тип встречи: шаблон с названием, описанием и длительностью. */
+        EventType: {
+            /**
+             * @description Id, который задаёт владелец; уникален и не меняется. Последняя часть адреса страницы записи `/book/<id>`.
+             * @example consultation
+             */
+            id: components["schemas"]["EventTypeId"];
+            /**
+             * @description Название; пробелы по краям обрезаются.
+             * @example Консультация
+             */
+            title: string;
+            /**
+             * @description Описание; необязательно.
+             * @example Разберём ваш вопрос за час
+             */
+            description?: string;
+            /**
+             * Format: int32
+             * @description Длительность в минутах: от 15 до 540, кратно 15.
+             * @example 60
+             */
+            durationMinutes: number;
+        };
+        /**
+         * @description Id типа встречи: 3–50 символов, латиница в нижнем регистре, цифры и дефис не по краям.
+         * @example consultation
+         */
+        EventTypeId: string;
+        /** @description Ошибка в одном поле запроса. */
+        FieldError: {
+            /**
+             * @description Имя поля запроса, например `durationMinutes`.
+             * @example durationMinutes
+             */
+            field: string;
+            /**
+             * @description Что не так, по-русски — для показа под полем.
+             * @example Длительность: от 15 до 540 минут, кратно 15
+             */
+            message: string;
+        };
         /**
          * @description Состояние сервера.
          * @example {
@@ -39,6 +277,93 @@ export interface components {
              */
             status: "ok";
         };
+        /** @description Запрошенного ресурса нет. */
+        NotFoundError: {
+            /**
+             * @description Сообщение для показа.
+             * @example Тип встречи не найден
+             */
+            message: string;
+        };
+        /** @description Владелец календаря: один заранее заданный профиль и его доступность. Меняется только в коде. */
+        Owner: {
+            /**
+             * @description Имя, которое видит гость.
+             * @example Владелец календаря
+             */
+            name: string;
+            /**
+             * @description Часовой пояс владельца по базе IANA; в нём заданы рабочие часы и показывается время.
+             * @example Europe/Moscow
+             */
+            timeZone: string;
+            /**
+             * @description Рабочие дни.
+             * @example [
+             *       "monday",
+             *       "tuesday",
+             *       "wednesday",
+             *       "thursday",
+             *       "friday"
+             *     ]
+             */
+            workDays: components["schemas"]["DayOfWeek"][];
+            /**
+             * @description Начало рабочего дня, `ЧЧ:ММ`; от него идёт сетка стартов.
+             * @example 09:00
+             */
+            workDayStart: components["schemas"]["TimeOfDay"];
+            /**
+             * @description Конец рабочего дня, `ЧЧ:ММ`; слот должен закончиться не позже.
+             * @example 18:00
+             */
+            workDayEnd: components["schemas"]["TimeOfDay"];
+            /**
+             * Format: int32
+             * @description Шаг стартов слотов в минутах, общий для всех типов встреч.
+             * @example 30
+             */
+            slotStepMinutes: number;
+            /**
+             * Format: int32
+             * @description Окно записи в календарных днях, начиная с сегодняшнего.
+             * @example 14
+             */
+            bookingWindowDays: number;
+        };
+        /** @description Свободный слот: полуинтервал `[start, end)`. */
+        Slot: {
+            /**
+             * Format: date-time
+             * @description Начало, RFC 3339 в UTC.
+             * @example 2026-12-07T06:00:00Z
+             */
+            start: string;
+            /**
+             * Format: date-time
+             * @description Конец: начало плюс длительность типа встречи.
+             * @example 2026-12-07T07:00:00Z
+             */
+            end: string;
+        };
+        /**
+         * @description Время суток `ЧЧ:ММ` в часовом поясе владельца.
+         * @example 09:00
+         */
+        TimeOfDay: string;
+        /** @description Запрос не прошёл проверку: список ошибок по полям. */
+        ValidationError: {
+            /**
+             * @description Ошибки по полям.
+             * @example [
+             *       {
+             *         "field": "durationMinutes",
+             *         "message": "Длительность: от 15 до 540 минут, кратно 15"
+             *       }
+             *     ]
+             */
+            errors: components["schemas"]["FieldError"][];
+        };
     };
     responses: never;
     parameters: never;
@@ -48,6 +373,344 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    createBooking: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Выбранный слот и данные гостя. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateBookingRequest"];
+            };
+        };
+        responses: {
+            /** @description Ответ 201 с созданным ресурсом. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": 1,
+                     *       "eventType": {
+                     *         "id": "consultation",
+                     *         "title": "Консультация",
+                     *         "description": "Разберём ваш вопрос за час",
+                     *         "durationMinutes": 60
+                     *       },
+                     *       "start": "2026-12-07T07:00:00Z",
+                     *       "end": "2026-12-07T08:00:00Z",
+                     *       "guestName": "Анна Смирнова",
+                     *       "guestEmail": "anna@example.com"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Booking"];
+                };
+            };
+            /** @description Запрошенного ресурса нет. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "message": "Тип встречи не найден"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["NotFoundError"];
+                };
+            };
+            /** @description Запрос противоречит уже сохранённым данным: занят id типа встречи или время. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "message": "Это время уже занято. Выберите другой слот"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ConflictError"];
+                };
+            };
+            /** @description Запрос не прошёл проверку: список ошибок по полям. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "errors": [
+                     *         {
+                     *           "field": "start",
+                     *           "message": "Это время недоступно для записи"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ValidationError"];
+                };
+            };
+        };
+    };
+    listUpcomingBookings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request has succeeded. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example [
+                     *       {
+                     *         "id": 1,
+                     *         "eventType": {
+                     *           "id": "consultation",
+                     *           "title": "Консультация",
+                     *           "description": "Разберём ваш вопрос за час",
+                     *           "durationMinutes": 60
+                     *         },
+                     *         "start": "2026-12-07T07:00:00Z",
+                     *         "end": "2026-12-07T08:00:00Z",
+                     *         "guestName": "Анна Смирнова",
+                     *         "guestEmail": "anna@example.com"
+                     *       },
+                     *       {
+                     *         "id": 2,
+                     *         "eventType": {
+                     *           "id": "intro",
+                     *           "title": "Знакомство",
+                     *           "description": "Короткий звонок, чтобы познакомиться",
+                     *           "durationMinutes": 15
+                     *         },
+                     *         "start": "2026-12-07T08:00:00Z",
+                     *         "end": "2026-12-07T08:15:00Z",
+                     *         "guestName": "Пётр Иванов",
+                     *         "guestEmail": "petr@example.com"
+                     *       }
+                     *     ]
+                     */
+                    "application/json": components["schemas"]["Booking"][];
+                };
+            };
+        };
+    };
+    listEventTypes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request has succeeded. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example [
+                     *       {
+                     *         "id": "intro",
+                     *         "title": "Знакомство",
+                     *         "description": "Короткий звонок, чтобы познакомиться",
+                     *         "durationMinutes": 15
+                     *       },
+                     *       {
+                     *         "id": "consultation",
+                     *         "title": "Консультация",
+                     *         "description": "Разберём ваш вопрос за час",
+                     *         "durationMinutes": 60
+                     *       }
+                     *     ]
+                     */
+                    "application/json": components["schemas"]["EventType"][];
+                };
+            };
+        };
+    };
+    createEventType: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Новый тип встречи. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EventType"];
+            };
+        };
+        responses: {
+            /** @description Ответ 201 с созданным ресурсом. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "consultation",
+                     *       "title": "Консультация",
+                     *       "description": "Разберём ваш вопрос за час",
+                     *       "durationMinutes": 60
+                     *     }
+                     */
+                    "application/json": components["schemas"]["EventType"];
+                };
+            };
+            /** @description Запрос противоречит уже сохранённым данным: занят id типа встречи или время. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "field": "id",
+                     *       "message": "Тип встречи с таким id уже есть"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ConflictError"];
+                };
+            };
+            /** @description Запрос не прошёл проверку: список ошибок по полям. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "errors": [
+                     *         {
+                     *           "field": "durationMinutes",
+                     *           "message": "Длительность: от 15 до 540 минут, кратно 15"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ValidationError"];
+                };
+            };
+        };
+    };
+    getEventType: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id типа встречи. Любая строка: неизвестный id — 404. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request has succeeded. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "consultation",
+                     *       "title": "Консультация",
+                     *       "description": "Разберём ваш вопрос за час",
+                     *       "durationMinutes": 60
+                     *     }
+                     */
+                    "application/json": components["schemas"]["EventType"];
+                };
+            };
+            /** @description Запрошенного ресурса нет. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "message": "Тип встречи не найден"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["NotFoundError"];
+                };
+            };
+        };
+    };
+    listSlots: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id типа встречи. Любая строка: неизвестный id — 404. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request has succeeded. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example [
+                     *       {
+                     *         "start": "2026-12-07T06:00:00Z",
+                     *         "end": "2026-12-07T07:00:00Z"
+                     *       },
+                     *       {
+                     *         "start": "2026-12-07T08:00:00Z",
+                     *         "end": "2026-12-07T09:00:00Z"
+                     *       },
+                     *       {
+                     *         "start": "2026-12-07T08:30:00Z",
+                     *         "end": "2026-12-07T09:30:00Z"
+                     *       }
+                     *     ]
+                     */
+                    "application/json": components["schemas"]["Slot"][];
+                };
+            };
+            /** @description Запрошенного ресурса нет. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "message": "Тип встречи не найден"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["NotFoundError"];
+                };
+            };
+        };
+    };
     getHealth: {
         parameters: {
             query?: never;
@@ -69,6 +732,43 @@ export interface operations {
                      *     }
                      */
                     "application/json": components["schemas"]["Health"];
+                };
+            };
+        };
+    };
+    getOwner: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request has succeeded. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "name": "Владелец календаря",
+                     *       "timeZone": "Europe/Moscow",
+                     *       "workDays": [
+                     *         "monday",
+                     *         "tuesday",
+                     *         "wednesday",
+                     *         "thursday",
+                     *         "friday"
+                     *       ],
+                     *       "workDayStart": "09:00",
+                     *       "workDayEnd": "18:00",
+                     *       "slotStepMinutes": 30,
+                     *       "bookingWindowDays": 14
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Owner"];
                 };
             };
         };
