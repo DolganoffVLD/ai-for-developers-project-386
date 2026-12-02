@@ -21,7 +21,7 @@ func NewHandler(static fs.FS) (http.Handler, error) {
 	spec.Servers = nil
 
 	apiMux := http.NewServeMux()
-	api.HandlerFromMux(api.NewStrictHandler(api.Server{}, nil), apiMux)
+	api.HandlerFromMux(api.NewStrictHandlerWithOptions(api.Server{}, nil, api.StrictOptions()), apiMux)
 
 	mux := http.NewServeMux()
 	mux.Handle("/api/", middleware.OapiRequestValidator(spec)(apiMux))
