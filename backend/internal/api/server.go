@@ -72,9 +72,8 @@ const EventTypeTitleMessage = "Название: от 1 до 100 символо�
 // CreateEventType создаёт тип встречи; поля уже проверены по схеме контракта.
 func (s *Server) CreateEventType(ctx context.Context, request CreateEventTypeRequestObject) (CreateEventTypeResponseObject, error) {
 	body := request.Body
-	title := strings.TrimSpace(body.Title)
-	// Схема пропускает название из одних пробелов: после обрезки оно пустое.
-	if title == "" {
+	title, ok := trimmed(body.Title)
+	if !ok {
 		return CreateEventType422JSONResponse{Errors: []FieldError{{Field: "title", Message: EventTypeTitleMessage}}}, nil
 	}
 	description := ""
@@ -106,28 +105,47 @@ func eventTypeFromDB(row db.EventType) EventType {
 	return t
 }
 
+// trimmed обрезает пробелы по краям обязательного текстового поля. Схема пропускает
+// значение из одних пробелов, поэтому ok = false, если после обрезки оно пустое.
+func trimmed(value string) (string, bool) {
+	value = strings.TrimSpace(value)
+	return value, value != ""
+}
+
 var errEventTypeNotFound = NotFoundError{Message: "Тип встречи не найден"}
+
+// eventType возвращает тип встречи по id; found = false, если такого типа нет.
+func (s *Server) eventType(ctx context.Context, id string) (row db.EventType, found bool, err error) {
+	row, err = s.queries.GetEventType(ctx, id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return row, false, nil
+	}
+	if err != nil {
+		return row, false, fmt.Errorf("get event type: %w", err)
+	}
+	return row, true, nil
+}
 
 // GetEventType возвращает тип встречи по id.
 func (s *Server) GetEventType(ctx context.Context, request GetEventTypeRequestObject) (GetEventTypeResponseObject, error) {
-	row, err := s.queries.GetEventType(ctx, request.Id)
-	if errors.Is(err, sql.ErrNoRows) {
-		return GetEventType404JSONResponse(errEventTypeNotFound), nil
-	}
+	row, found, err := s.eventType(ctx, request.Id)
 	if err != nil {
-		return nil, fmt.Errorf("get event type: %w", err)
+		return nil, err
+	}
+	if !found {
+		return GetEventType404JSONResponse(errEventTypeNotFound), nil
 	}
 	return GetEventType200JSONResponse(eventTypeFromDB(row)), nil
 }
 
 // ListSlots возвращает свободные слоты типа встречи в окне записи на текущий момент.
 func (s *Server) ListSlots(ctx context.Context, request ListSlotsRequestObject) (ListSlotsResponseObject, error) {
-	row, err := s.queries.GetEventType(ctx, request.Id)
-	if errors.Is(err, sql.ErrNoRows) {
-		return ListSlots404JSONResponse(errEventTypeNotFound), nil
-	}
+	row, found, err := s.eventType(ctx, request.Id)
 	if err != nil {
-		return nil, fmt.Errorf("get event type: %w", err)
+		return nil, err
+	}
+	if !found {
+		return ListSlots404JSONResponse(errEventTypeNotFound), nil
 	}
 	now := s.now()
 	// Занятое время — бронирования любого типа, которые ещё не закончились.
@@ -156,16 +174,15 @@ const (
 // CreateBooking записывает гостя на слот; поля уже проверены по схеме контракта.
 func (s *Server) CreateBooking(ctx context.Context, request CreateBookingRequestObject) (CreateBookingResponseObject, error) {
 	body := request.Body
-	eventType, err := s.queries.GetEventType(ctx, body.EventTypeId)
-	if errors.Is(err, sql.ErrNoRows) {
+	eventType, found, err := s.eventType(ctx, body.EventTypeId)
+	if err != nil {
+		return nil, err
+	}
+	if !found {
 		return CreateBooking404JSONResponse(errEventTypeNotFound), nil
 	}
-	if err != nil {
-		return nil, fmt.Errorf("get event type: %w", err)
-	}
-	name := strings.TrimSpace(body.GuestName)
-	// Схема пропускает имя из одних пробелов: после обрезки оно пустое.
-	if name == "" {
+	name, ok := trimmed(body.GuestName)
+	if !ok {
 		return CreateBooking422JSONResponse{Errors: []FieldError{{Field: "guestName", Message: GuestNameMessage}}}, nil
 	}
 	start := body.Start.UTC()
