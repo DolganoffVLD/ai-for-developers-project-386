@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
 
 import { getOwner, listUpcomingBookings } from "../api/client";
-import { longDateIn, timeIn, ZONE_CAPTION } from "../format";
+import { longDateIn, timeRangeIn } from "../format";
 
 // Админка: предстоящие встречи всех типов от ближайшей; порядок задаёт сервер.
 export function AdminBookingsPage() {
@@ -35,9 +35,7 @@ export function AdminBookingsPage() {
             {bookings.data.map((booking) => (
               <List.Item key={booking.id}>
                 <Text fw={500}>{longDateIn(timeZone, booking.start)}</Text>
-                <Text>
-                  {timeIn(timeZone, booking.start)}–{timeIn(timeZone, booking.end)} {ZONE_CAPTION}
-                </Text>
+                <Text>{timeRangeIn(timeZone, booking.start, booking.end)}</Text>
                 <Text size="sm">
                   {booking.eventType.title}, {booking.eventType.durationMinutes} минут
                 </Text>

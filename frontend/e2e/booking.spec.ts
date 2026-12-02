@@ -1,11 +1,14 @@
 import { expect, type Page, test } from "@playwright/test";
 
-// chooseFirstSlot выбирает в календаре первый доступный день и первый слот в нём;
-// возвращает подпись слота «ЧЧ:ММ–ЧЧ:ММ». От дня недели запуска сценарий не зависит.
-async function chooseFirstSlot(page: Page) {
+// chooseSlot выбирает в календаре последний доступный день окна записи и первый слот в нём;
+// возвращает подпись слота «ЧЧ:ММ–ЧЧ:ММ». Последний день окна — не сегодня, поэтому слот
+// не пройдёт, пока идёт сценарий; от дня недели запуска сценарий не зависит.
+async function chooseSlot(page: Page) {
+  const nextMonth = page.getByRole("button", { name: "Следующий месяц" });
+  while (await nextMonth.isEnabled()) await nextMonth.click();
   await page
     .getByRole("button", { name: /^\d{1,2} [а-я]+ \d{4}$/, disabled: false })
-    .first()
+    .last()
     .click();
   const slot = page.getByRole("list", { name: "Свободное время" }).getByRole("button").first();
   const label = (await slot.textContent()) ?? "";
@@ -19,7 +22,7 @@ async function book(page: Page, name: string, email: string) {
   await page.getByRole("button", { name: "Записаться" }).click();
 }
 
-test("владелец создаёт тип, гость записывается на первый свободный слот, второй гость на то же время видит конфликт, владелец видит запись в предстоящих", async ({
+test("владелец создаёт тип, гость записывается на свободный слот, второй гость на то же время видит конфликт, владелец видит запись в предстоящих", async ({
   page,
   browser,
 }) => {
@@ -37,8 +40,8 @@ test("владелец создаёт тип, гость записываетс�
   const other = await (await browser.newContext()).newPage();
   await page.goto(`/book/${id}`);
   await other.goto(`/book/${id}`);
-  const slot = await chooseFirstSlot(page);
-  expect(await chooseFirstSlot(other)).toBe(slot);
+  const slot = await chooseSlot(page);
+  expect(await chooseSlot(other)).toBe(slot);
 
   await book(page, "Анна Смирнова", "anna@example.com");
   await expect(page.getByRole("heading", { name: "Вы записаны" })).toBeVisible();
@@ -54,7 +57,7 @@ test("владелец создаёт тип, гость записываетс�
       .getByRole("button", { name: slot, exact: true }),
   ).toHaveCount(0);
   // Гость выбирает другое время — имя и почта остались.
-  await chooseFirstSlot(other);
+  await chooseSlot(other);
   await expect(other.getByLabel("Имя")).toHaveValue("Пётр Иванов");
   await expect(other.getByLabel("Почта")).toHaveValue("petr@example.com");
 

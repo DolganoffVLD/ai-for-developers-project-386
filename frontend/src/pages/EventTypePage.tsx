@@ -26,7 +26,8 @@ import {
   listSlots,
   type Slot,
 } from "../api/client";
-import { dateIn, longDateIn, timeIn, ZONE_CAPTION } from "../format";
+import { useFormFields } from "../form";
+import { dateIn, longDateIn, timeIn, timeRangeIn, ZONE_CAPTION } from "../format";
 
 // Страница записи на тип встречи: календарь окна записи, свободное время выбранного дня,
 // форма гостя и экран успеха.
@@ -44,8 +45,15 @@ export function EventTypePage() {
   });
   const [date, setDate] = useState<string | null>(null);
   const [slot, setSlot] = useState<Slot | null>(null);
-  const [guest, setGuest] = useState({ guestName: "", guestEmail: "" });
-  const [errors, setErrors] = useState<BookingErrors>({});
+  const {
+    values: guest,
+    errors,
+    setErrors,
+    field: guestField,
+  } = useFormFields<{ guestName: string; guestEmail: string }, BookingErrors>({
+    guestName: "",
+    guestEmail: "",
+  });
   const [booking, setBooking] = useState<Booking | null>(null);
 
   const mutation = useMutation({
@@ -96,9 +104,7 @@ export function EventTypePage() {
           <Title order={1}>Вы записаны</Title>
           <Text fw={500}>{booking.eventType.title}</Text>
           <Text>{longDateIn(timeZone, booking.start)}</Text>
-          <Text>
-            {timeIn(timeZone, booking.start)}–{timeIn(timeZone, booking.end)} {ZONE_CAPTION}
-          </Text>
+          <Text>{timeRangeIn(timeZone, booking.start, booking.end)}</Text>
           {backLink}
         </Stack>
       </Container>
@@ -119,17 +125,6 @@ export function EventTypePage() {
     mutation.mutate({ eventTypeId: id, start: slot.start, ...guest });
   }
 
-  function guestField(name: keyof typeof guest) {
-    return {
-      value: guest[name],
-      error: errors[name],
-      onChange: (event: { currentTarget: HTMLInputElement }) => {
-        const { value } = event.currentTarget;
-        setGuest((g) => ({ ...g, [name]: value }));
-      },
-    };
-  }
-
   const slotError =
     errors.form ??
     errors.start ??
@@ -139,6 +134,7 @@ export function EventTypePage() {
     <Container size="sm" py="xl">
       <Stack align="flex-start">
         <Title order={1}>{eventType.data.title}</Title>
+        <Text>Владелец: {owner.data.name}</Text>
         {eventType.data.description && <Text>{eventType.data.description}</Text>}
         <Text c="dimmed">{eventType.data.durationMinutes} минут</Text>
         {slotError && <Alert color="red">{slotError}</Alert>}
@@ -150,6 +146,7 @@ export function EventTypePage() {
           minDate={days[0]}
           maxDate={days.at(-1)}
           excludeDate={(day) => !slotsByDay.has(day)}
+          ariaLabels={{ previousMonth: "Предыдущий месяц", nextMonth: "Следующий месяц" }}
         />
         {date && (
           <>
