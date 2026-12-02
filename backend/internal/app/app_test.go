@@ -1,6 +1,7 @@
 package app
 
 import (
+	"database/sql"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -35,11 +36,23 @@ func newHandlerNow(t *testing.T, now time.Time) http.Handler {
 
 func newHandlerWith(t *testing.T, static fstest.MapFS, path string, now time.Time) http.Handler {
 	t.Helper()
+	return newHandlerOn(t, static, openDB(t, path), now)
+}
+
+// openDB открывает базу приложения в файле path и закрывает её в конце теста.
+func openDB(t *testing.T, path string) *sql.DB {
+	t.Helper()
 	conn, err := db.Open(t.Context(), path)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = conn.Close() })
+	return conn
+}
+
+// newHandlerOn собирает приложение поверх уже открытой базы conn.
+func newHandlerOn(t *testing.T, static fstest.MapFS, conn *sql.DB, now time.Time) http.Handler {
+	t.Helper()
 	h, err := NewHandler(static, conn, func() time.Time { return now })
 	if err != nil {
 		t.Fatal(err)
@@ -70,7 +83,6 @@ func TestHealth(t *testing.T) {
 func TestNotImplementedOperations(t *testing.T) {
 	h := newHandler(t, fstest.MapFS{})
 	cases := []struct{ method, path, body string }{
-		{http.MethodPost, "/api/bookings", `{"eventTypeId":"consultation","start":"2026-12-07T07:00:00Z","guestName":"Анна","guestEmail":"anna@example.com"}`},
 		{http.MethodGet, "/api/bookings/upcoming", ""},
 	}
 	for _, c := range cases {

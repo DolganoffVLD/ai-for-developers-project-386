@@ -58,6 +58,15 @@ func FreeSlots(p Profile, duration time.Duration, now time.Time, busy []Interval
 	return slots
 }
 
+// Bookable сообщает, допустим ли старт start слота длиной duration на момент now без учёта
+// бронирований: это начало одного из слотов FreeSlots, поэтому правила записи и списка слотов
+// не расходятся. Пересечения с бронированиями проверяет команда записи в базе (docs/adr/0006).
+func Bookable(p Profile, duration time.Duration, now, start time.Time) bool {
+	return slices.ContainsFunc(FreeSlots(p, duration, now, nil), func(s Interval) bool {
+		return s.Start.Equal(start)
+	})
+}
+
 // at — момент дня day, отстоящий от полуночи на offset по часам пояса владельца.
 func at(day time.Time, offset time.Duration) time.Time {
 	return time.Date(day.Year(), day.Month(), day.Day(), 0, int(offset/time.Minute), 0, 0, day.Location())
