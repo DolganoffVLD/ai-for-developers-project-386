@@ -139,6 +139,7 @@ export function EventTypePage() {
     <Container size="sm" py="xl">
       <Stack align="flex-start">
         <Title order={1}>{eventType.data.title}</Title>
+        <Text>Владелец: {owner.data.name}</Text>
         {eventType.data.description && <Text>{eventType.data.description}</Text>}
         <Text c="dimmed">{eventType.data.durationMinutes} минут</Text>
         {slotError && <Alert color="red">{slotError}</Alert>}

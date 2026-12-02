@@ -77,6 +77,7 @@ test("гость видит тип встречи и календарь, где 
   expect(await screen.findByRole("heading", { name: "Консультация" })).toBeInTheDocument();
   expect(screen.getByText("Разберём ваш вопрос за час")).toBeInTheDocument();
   expect(screen.getByText("60 минут")).toBeInTheDocument();
+  expect(screen.getByText("Владелец: Владелец календаря")).toBeInTheDocument();
 
   expect(await screen.findByRole("button", { name: "7 декабря 2026" })).toBeEnabled();
   expect(screen.getByRole("button", { name: "8 декабря 2026" })).toBeEnabled();
