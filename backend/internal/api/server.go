@@ -170,7 +170,9 @@ func (s *Server) CreateBooking(ctx context.Context, request CreateBookingRequest
 	}
 	start := body.Start.UTC()
 	duration := time.Duration(eventType.DurationMinutes) * time.Minute
-	if !schedule.Bookable(schedule.Owner, duration, s.now(), start) {
+	// Один момент «сейчас» на запрос: по нему проверяется старт и ставится время создания.
+	now := s.now()
+	if !schedule.Bookable(schedule.Owner, duration, now, start) {
 		return CreateBooking422JSONResponse{Errors: []FieldError{{Field: "start", Message: BookingStartMessage}}}, nil
 	}
 	end := start.Add(duration)
@@ -180,7 +182,7 @@ func (s *Server) CreateBooking(ctx context.Context, request CreateBookingRequest
 		EndAt:       end.Unix(),
 		GuestName:   name,
 		GuestEmail:  strings.ToLower(string(body.GuestEmail)),
-		CreatedAt:   s.now().Unix(),
+		CreatedAt:   now.Unix(),
 	})
 	// Запрос не вставляет бронирование, пересекающее другое, и тогда не возвращает строку.
 	// Проверка и вставка — одна команда SQLite, поэтому это верно и для одновременных
