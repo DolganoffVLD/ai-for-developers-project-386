@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { Route, Routes } from "react-router";
 import { afterEach, expect, test, vi } from "vitest";
 
@@ -33,22 +33,32 @@ const slots = [
   { start: "2026-12-08T07:30:00Z", end: "2026-12-08T08:30:00Z" },
 ];
 
-function stubApi(eventType: Response = json(200, consultation)) {
-  vi.stubGlobal(
-    "fetch",
-    vi.fn<typeof fetch>(async (input) => {
-      switch (input.toString()) {
-        case "/api/owner":
-          return json(200, owner);
-        case "/api/event-types/consultation":
-          return eventType;
-        case "/api/event-types/consultation/slots":
-          return json(200, slots);
-        default:
-          throw new Error(`unexpected request ${input.toString()}`);
-      }
-    }),
-  );
+type Api = {
+  eventType?: Response;
+  // Ответ на запись; после неё сервер отдаёт slotsAfterBooking.
+  booking?: () => Response;
+  slotsAfterBooking?: typeof slots;
+};
+
+function stubApi({ eventType = json(200, consultation), booking, slotsAfterBooking }: Api = {}) {
+  let booked = false;
+  const fetchMock = vi.fn<typeof fetch>(async (input) => {
+    switch (input.toString()) {
+      case "/api/owner":
+        return json(200, owner);
+      case "/api/event-types/consultation":
+        return eventType;
+      case "/api/event-types/consultation/slots":
+        return json(200, booked && slotsAfterBooking ? slotsAfterBooking : slots);
+      case "/api/bookings":
+        if (!booking) break;
+        booked = true;
+        return booking();
+    }
+    throw new Error(`unexpected request ${input.toString()}`);
+  });
+  vi.stubGlobal("fetch", fetchMock);
+  return fetchMock;
 }
 
 function renderPage() {
@@ -92,7 +102,7 @@ test("выбрав дату, гость видит свободное время
 });
 
 test("по неизвестному id гость видит «Тип встречи не найден» и ссылку на список типов", async () => {
-  stubApi(json(404, { message: "Тип встречи не найден" }));
+  stubApi({ eventType: json(404, { message: "Тип встречи не найден" }) });
   renderPage();
 
   expect(await screen.findByRole("heading", { name: "Тип встречи не найден" })).toBeInTheDocument();
@@ -100,4 +110,122 @@ test("по неизвестному id гость видит «Тип встре
     "href",
     "/book",
   );
+});
+
+function fill(label: string, value: string) {
+  fireEvent.change(screen.getByLabelText(label), { target: { value } });
+}
+
+// chooseSlot выбирает дату в календаре и слот этого дня.
+async function chooseSlot(day: string, slot: string) {
+  fireEvent.click(await screen.findByRole("button", { name: day }));
+  fireEvent.click(screen.getByRole("button", { name: slot }));
+}
+
+async function bookSlot(slot: string) {
+  await chooseSlot("8 декабря 2026", slot);
+  fill("Имя", "Анна Смирнова");
+  fill("Почта", "anna@example.com");
+  fireEvent.click(screen.getByRole("button", { name: "Записаться" }));
+}
+
+test("гость выбирает слот, вводит имя и почту и видит экран успеха", async () => {
+  const fetchMock = stubApi({
+    booking: () =>
+      json(201, {
+        id: 1,
+        eventType: consultation,
+        start: "2026-12-08T06:00:00Z",
+        end: "2026-12-08T07:00:00Z",
+        guestName: "Анна Смирнова",
+        guestEmail: "anna@example.com",
+      }),
+  });
+  renderPage();
+
+  await bookSlot("09:00–10:00");
+
+  expect(await screen.findByRole("heading", { name: "Вы записаны" })).toBeInTheDocument();
+  expect(screen.getByText("Консультация")).toBeInTheDocument();
+  expect(screen.getByText("вторник, 8 декабря 2026 г.")).toBeInTheDocument();
+  expect(screen.getByText("09:00–10:00 по Москве (UTC+3)")).toBeInTheDocument();
+  expect(fetchMock).toHaveBeenCalledWith(
+    "/api/bookings",
+    expect.objectContaining({
+      method: "POST",
+      body: JSON.stringify({
+        eventTypeId: "consultation",
+        start: "2026-12-08T06:00:00Z",
+        guestName: "Анна Смирнова",
+        guestEmail: "anna@example.com",
+      }),
+    }),
+  );
+});
+
+test("ошибки имени и почты показываются под своими полями", async () => {
+  stubApi({
+    booking: () =>
+      json(422, {
+        errors: [
+          { field: "guestName", message: "Имя: от 1 до 100 символов" },
+          { field: "guestEmail", message: "Почта: адрес вида name@example.com, до 254 символов" },
+        ],
+      }),
+  });
+  renderPage();
+
+  await bookSlot("09:00–10:00");
+
+  await waitFor(() =>
+    expect(screen.getByLabelText("Имя")).toHaveAccessibleDescription(
+      expect.stringContaining("Имя: от 1 до 100 символов"),
+    ),
+  );
+  expect(screen.getByLabelText("Почта")).toHaveAccessibleDescription(
+    expect.stringContaining("Почта: адрес вида name@example.com, до 254 символов"),
+  );
+  expect(screen.getByRole("button", { name: "09:00–10:00" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+});
+
+// Пока гость заполнял форму, 09:00–10:00 8 декабря заняли.
+const slotsWithoutNine = slots.filter((s) => s.start !== "2026-12-08T06:00:00Z");
+
+function slotsOfDay() {
+  return within(screen.getByRole("list", { name: "Свободное время" }))
+    .getAllByRole("listitem")
+    .map((item) => item.textContent);
+}
+
+test("при конфликте гость видит сообщение, обновлённые слоты и сохранённые имя и почту", async () => {
+  stubApi({
+    booking: () => json(409, { message: "Это время уже занято. Выберите другой слот" }),
+    slotsAfterBooking: slotsWithoutNine,
+  });
+  renderPage();
+
+  await bookSlot("09:00–10:00");
+
+  expect(await screen.findByText("Это время уже занято. Выберите другой слот")).toBeInTheDocument();
+  await waitFor(() => expect(slotsOfDay()).toEqual(["10:30–11:30"]));
+  fireEvent.click(screen.getByRole("button", { name: "10:30–11:30" }));
+  expect(screen.getByLabelText("Имя")).toHaveValue("Анна Смирнова");
+  expect(screen.getByLabelText("Почта")).toHaveValue("anna@example.com");
+});
+
+test("если время стало недоступно, гость видит понятное сообщение и обновлённые слоты", async () => {
+  stubApi({
+    booking: () =>
+      json(422, { errors: [{ field: "start", message: "Это время недоступно для записи" }] }),
+    slotsAfterBooking: slotsWithoutNine,
+  });
+  renderPage();
+
+  await bookSlot("09:00–10:00");
+
+  expect(await screen.findByText("Это время недоступно для записи")).toBeInTheDocument();
+  await waitFor(() => expect(slotsOfDay()).toEqual(["10:30–11:30"]));
 });
