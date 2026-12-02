@@ -36,7 +36,7 @@ export function listSlots(id: string): Promise<Slot[]> {
 }
 
 // Сообщения об ошибках по полям формы; form — ошибка, не относящаяся к полю.
-export type FieldErrors = Partial<Record<keyof EventType | "form", string>>;
+export type EventTypeErrors = Partial<Record<keyof EventType | "form", string>>;
 export type BookingErrors = Partial<Record<keyof CreateBookingRequest | "form", string>>;
 
 type Result<T, E> = { ok: true; value: T } | { ok: false; errors: E };
@@ -67,13 +67,8 @@ async function post<T, E>(path: string, body: unknown): Promise<Result<T, E>> {
   throw new Error(`POST ${path}: ${response.status}`);
 }
 
-export type CreateEventTypeResult =
-  | { ok: true; eventType: EventType }
-  | { ok: false; errors: FieldErrors };
-
-export async function createEventType(body: EventType): Promise<CreateEventTypeResult> {
-  const result = await post<EventType, FieldErrors>("/api/event-types", body);
-  return result.ok ? { ok: true, eventType: result.value } : result;
+export function createEventType(body: EventType): Promise<Result<EventType, EventTypeErrors>> {
+  return post("/api/event-types", body);
 }
 
 export function listUpcomingBookings(): Promise<Booking[]> {

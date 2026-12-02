@@ -15,7 +15,12 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import { Link } from "react-router";
 
-import { createEventType, type EventType, type FieldErrors, listEventTypes } from "../api/client";
+import {
+  createEventType,
+  type EventType,
+  type EventTypeErrors,
+  listEventTypes,
+} from "../api/client";
 
 const emptyForm = { id: "", title: "", description: "", durationMinutes: "" };
 type Form = typeof emptyForm;
@@ -25,7 +30,7 @@ export function AdminEventTypesPage() {
   const queryClient = useQueryClient();
   const eventTypes = useQuery({ queryKey: ["event-types"], queryFn: listEventTypes });
   const [form, setForm] = useState<Form>(emptyForm);
-  const [errors, setErrors] = useState<FieldErrors>({});
+  const [errors, setErrors] = useState<EventTypeErrors>({});
 
   const mutation = useMutation({
     mutationFn: createEventType,
@@ -36,7 +41,7 @@ export function AdminEventTypesPage() {
       }
       queryClient.setQueryData<EventType[]>(["event-types"], (list = []) => [
         ...list,
-        result.eventType,
+        result.value,
       ]);
       setForm(emptyForm);
       setErrors({});
