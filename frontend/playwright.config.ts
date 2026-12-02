@@ -1,3 +1,6 @@
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
 import { defineConfig, devices } from "@playwright/test";
 
 const port = 4180;
@@ -16,7 +19,7 @@ export default defineConfig({
   webServer: {
     command: "../bin/server",
     url: `http://localhost:${port}/api/health`,
-    env: { PORT: String(port) },
+    env: { PORT: String(port), DATABASE_PATH: join(tmpdir(), "call-calendar-e2e.db") },
     reuseExistingServer: false,
   },
 });

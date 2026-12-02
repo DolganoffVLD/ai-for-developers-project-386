@@ -1,0 +1,43 @@
+// Запросы к API по типам, сгенерированным из контракта (schema.d.ts).
+import type { components } from "./schema";
+
+type Schemas = components["schemas"];
+
+export type Owner = Schemas["Owner"];
+export type RegisterRequest = Schemas["RegisterRequest"];
+
+// Сообщения об ошибках по полям формы.
+export type FieldErrors = Partial<Record<keyof RegisterRequest, string>>;
+
+export type RegisterResult = { ok: true; owner: Owner } | { ok: false; errors: FieldErrors };
+
+export async function register(body: RegisterRequest): Promise<RegisterResult> {
+  const response = await fetch("/api/register", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (response.status === 201) {
+    return { ok: true, owner: (await response.json()) as Owner };
+  }
+  if (response.status === 409) {
+    const conflict = (await response.json()) as Schemas["ConflictError"];
+    return { ok: false, errors: { [conflict.field]: conflict.message } };
+  }
+  if (response.status === 422) {
+    const { errors } = (await response.json()) as Schemas["ValidationError"];
+    return {
+      ok: false,
+      errors: Object.fromEntries(errors.map((e) => [e.field, e.message])) as FieldErrors,
+    };
+  }
+  throw new Error(`POST /api/register: ${response.status}`);
+}
+
+// getMe возвращает владельца текущей сессии или null, если владелец не вошёл.
+export async function getMe(): Promise<Owner | null> {
+  const response = await fetch("/api/me");
+  if (response.status === 401) return null;
+  if (!response.ok) throw new Error(`GET /api/me: ${response.status}`);
+  return (await response.json()) as Owner;
+}

@@ -20,5 +20,7 @@ RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /server ./cmd/server
 FROM gcr.io/distroless/static-debian13:nonroot
 COPY --from=backend /server /server
 ENV PORT=8080
+# База эфемерна (docs/adr/0003); /tmp доступен на запись пользователю nonroot.
+ENV DATABASE_PATH=/tmp/app.db
 EXPOSE 8080
 ENTRYPOINT ["/server"]
