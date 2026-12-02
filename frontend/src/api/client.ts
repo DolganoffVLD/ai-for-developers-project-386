@@ -76,6 +76,10 @@ export async function createEventType(body: EventType): Promise<CreateEventTypeR
   return result.ok ? { ok: true, eventType: result.value } : result;
 }
 
+export function listUpcomingBookings(): Promise<Booking[]> {
+  return get("/api/bookings/upcoming");
+}
+
 export function createBooking(body: CreateBookingRequest): Promise<Result<Booking, BookingErrors>> {
   return post("/api/bookings", body);
 }
