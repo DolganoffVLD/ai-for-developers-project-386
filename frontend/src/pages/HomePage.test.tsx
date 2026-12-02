@@ -54,13 +54,7 @@ test("без сессии в шапке ссылки на вход и регис
 });
 
 test("с сессией в шапке имя владельца ведёт на /me", async () => {
-  stubMe(
-    () =>
-      new Response(
-        JSON.stringify({ name: "Иван Петров", email: "ivan@example.com", username: "ivan" }),
-        { status: 200, headers: { "Content-Type": "application/json" } },
-      ),
-  );
+  stubMe(() => Response.json({ name: "Иван Петров", email: "ivan@example.com", username: "ivan" }));
   renderPage();
 
   expect(await screen.findByRole("link", { name: "Иван Петров" })).toHaveAttribute("href", "/me");
