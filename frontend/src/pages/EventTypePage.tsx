@@ -26,6 +26,7 @@ import {
   listSlots,
   type Slot,
 } from "../api/client";
+import { useFormFields } from "../form";
 import { dateIn, longDateIn, timeIn, timeRangeIn, ZONE_CAPTION } from "../format";
 
 // Страница записи на тип встречи: календарь окна записи, свободное время выбранного дня,
@@ -44,8 +45,15 @@ export function EventTypePage() {
   });
   const [date, setDate] = useState<string | null>(null);
   const [slot, setSlot] = useState<Slot | null>(null);
-  const [guest, setGuest] = useState({ guestName: "", guestEmail: "" });
-  const [errors, setErrors] = useState<BookingErrors>({});
+  const {
+    values: guest,
+    errors,
+    setErrors,
+    field: guestField,
+  } = useFormFields<{ guestName: string; guestEmail: string }, BookingErrors>({
+    guestName: "",
+    guestEmail: "",
+  });
   const [booking, setBooking] = useState<Booking | null>(null);
 
   const mutation = useMutation({
@@ -115,17 +123,6 @@ export function EventTypePage() {
     event.preventDefault();
     if (!slot) return;
     mutation.mutate({ eventTypeId: id, start: slot.start, ...guest });
-  }
-
-  function guestField(name: keyof typeof guest) {
-    return {
-      value: guest[name],
-      error: errors[name],
-      onChange: (event: { currentTarget: HTMLInputElement }) => {
-        const { value } = event.currentTarget;
-        setGuest((g) => ({ ...g, [name]: value }));
-      },
-    };
   }
 
   const slotError =

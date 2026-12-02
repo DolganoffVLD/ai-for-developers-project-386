@@ -12,7 +12,7 @@ import {
   Title,
 } from "@mantine/core";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type FormEvent, useState } from "react";
+import type { FormEvent } from "react";
 import { Link } from "react-router";
 
 import {
@@ -21,16 +21,21 @@ import {
   type EventTypeErrors,
   listEventTypes,
 } from "../api/client";
+import { useFormFields } from "../form";
 
 const emptyForm = { id: "", title: "", description: "", durationMinutes: "" };
-type Form = typeof emptyForm;
 
 // Админка: типы встреч владельца и форма создания. Поля проверяет сервер.
 export function AdminEventTypesPage() {
   const queryClient = useQueryClient();
   const eventTypes = useQuery({ queryKey: ["event-types"], queryFn: listEventTypes });
-  const [form, setForm] = useState<Form>(emptyForm);
-  const [errors, setErrors] = useState<EventTypeErrors>({});
+  const {
+    values: form,
+    setValues: setForm,
+    errors,
+    setErrors,
+    field,
+  } = useFormFields<typeof emptyForm, EventTypeErrors>(emptyForm);
 
   const mutation = useMutation({
     mutationFn: createEventType,
@@ -47,17 +52,6 @@ export function AdminEventTypesPage() {
       setErrors({});
     },
   });
-
-  function field(name: keyof Form) {
-    return {
-      value: form[name],
-      error: errors[name],
-      onChange: (event: { currentTarget: HTMLInputElement | HTMLTextAreaElement }) => {
-        const { value } = event.currentTarget;
-        setForm((f) => ({ ...f, [name]: value }));
-      },
-    };
-  }
 
   function onSubmit(event: FormEvent) {
     event.preventDefault();
