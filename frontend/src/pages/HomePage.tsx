@@ -1,4 +1,4 @@
-import { Button, Container, Stack, Text, Title } from "@mantine/core";
+import { Anchor, Button, Container, Stack, Text, Title } from "@mantine/core";
 import { Link } from "react-router";
 
 export function HomePage() {
@@ -10,6 +10,9 @@ export function HomePage() {
         <Button component={Link} to="/book">
           Записаться
         </Button>
+        <Anchor component={Link} to="/admin/event-types" size="sm">
+          Админка
+        </Anchor>
       </Stack>
     </Container>
   );

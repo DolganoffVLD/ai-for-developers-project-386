@@ -1,19 +1,53 @@
-import { MantineProvider } from "@mantine/core";
-import { render, screen } from "@testing-library/react";
-import { MemoryRouter } from "react-router";
-import { expect, test } from "vitest";
+import { screen, within } from "@testing-library/react";
+import { Route, Routes } from "react-router";
+import { afterEach, expect, test, vi } from "vitest";
 
+import { json, renderAt } from "../test/utils";
 import { BookPage } from "./BookPage";
 
-test("заглушка записи сообщает, что запись скоро появится, и ведёт на главную", () => {
-  render(
-    <MantineProvider>
-      <MemoryRouter>
-        <BookPage />
-      </MemoryRouter>
-    </MantineProvider>,
-  );
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
-  expect(screen.getByText("Запись скоро будет доступна")).toBeInTheDocument();
-  expect(screen.getByRole("link", { name: "На главную" })).toHaveAttribute("href", "/");
+function renderPage() {
+  renderAt(
+    "/book",
+    <Routes>
+      <Route path="/book" element={<BookPage />} />
+    </Routes>,
+  );
+}
+
+test("гость видит типы встреч с описанием и длительностью, каждый ведёт на свою страницу", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn<typeof fetch>(async (input) => {
+      if (input.toString() === "/api/event-types") {
+        return json(200, [
+          {
+            id: "intro",
+            title: "Знакомство",
+            description: "Короткий звонок, чтобы познакомиться",
+            durationMinutes: 15,
+          },
+          { id: "consultation", title: "Консультация", durationMinutes: 60 },
+        ]);
+      }
+      throw new Error(`unexpected request ${input.toString()}`);
+    }),
+  );
+  renderPage();
+
+  const [intro, consultation] = await screen.findAllByRole("listitem");
+  expect(within(intro).getByRole("link", { name: "Знакомство" })).toHaveAttribute(
+    "href",
+    "/book/intro",
+  );
+  expect(within(intro).getByText("Короткий звонок, чтобы познакомиться")).toBeInTheDocument();
+  expect(within(intro).getByText("15 минут")).toBeInTheDocument();
+  expect(within(consultation).getByRole("link", { name: "Консультация" })).toHaveAttribute(
+    "href",
+    "/book/consultation",
+  );
+  expect(within(consultation).getByText("60 минут")).toBeInTheDocument();
 });
