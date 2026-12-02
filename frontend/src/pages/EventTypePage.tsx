@@ -151,6 +151,7 @@ export function EventTypePage() {
           minDate={days[0]}
           maxDate={days.at(-1)}
           excludeDate={(day) => !slotsByDay.has(day)}
+          ariaLabels={{ previousMonth: "Предыдущий месяц", nextMonth: "Следующий месяц" }}
         />
         {date && (
           <>
