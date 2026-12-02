@@ -146,3 +146,15 @@ test("после регистрации владелец попадает на /
     }),
   );
 });
+
+test("ошибка сервера показывается над кнопкой", async () => {
+  stubApi(() => new Response("boom", { status: 500 }));
+  renderPage();
+
+  fillForm();
+  submit();
+
+  expect(
+    await screen.findByText("Не удалось зарегистрироваться, попробуйте ещё раз"),
+  ).toBeInTheDocument();
+});

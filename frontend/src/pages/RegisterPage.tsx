@@ -1,4 +1,4 @@
-import { Button, Container, PasswordInput, Stack, TextInput, Title } from "@mantine/core";
+import { Button, Container, PasswordInput, Stack, Text, TextInput, Title } from "@mantine/core";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import { useNavigate } from "react-router";
@@ -85,6 +85,9 @@ export function RegisterPage() {
     mutation.mutate(body);
   }
 
+  const formError =
+    errors.form ?? (mutation.isError ? "Не удалось зарегистрироваться, попробуйте ещё раз" : null);
+
   return (
     <Container size="xs" py="xl">
       <form onSubmit={onSubmit} noValidate>
@@ -100,6 +103,11 @@ export function RegisterPage() {
           />
           <PasswordInput label="Пароль" autoComplete="new-password" {...field("password")} />
           <PasswordInput label="Повтор пароля" autoComplete="new-password" {...field("repeat")} />
+          {formError && (
+            <Text c="red" size="sm">
+              {formError}
+            </Text>
+          )}
           <Button type="submit" loading={mutation.isPending}>
             Зарегистрироваться
           </Button>

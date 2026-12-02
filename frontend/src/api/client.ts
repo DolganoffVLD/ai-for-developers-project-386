@@ -6,8 +6,8 @@ type Schemas = components["schemas"];
 export type Owner = Schemas["Owner"];
 export type RegisterRequest = Schemas["RegisterRequest"];
 
-// Сообщения об ошибках по полям формы.
-export type FieldErrors = Partial<Record<keyof RegisterRequest, string>>;
+// Сообщения об ошибках по полям формы; form — ошибка, не относящаяся к полю.
+export type FieldErrors = Partial<Record<keyof RegisterRequest | "form", string>>;
 
 export type RegisterResult = { ok: true; owner: Owner } | { ok: false; errors: FieldErrors };
 
@@ -28,7 +28,9 @@ export async function register(body: RegisterRequest): Promise<RegisterResult> {
     const { errors } = (await response.json()) as Schemas["ValidationError"];
     return {
       ok: false,
-      errors: Object.fromEntries(errors.map((e) => [e.field, e.message])) as FieldErrors,
+      errors: Object.fromEntries(
+        errors.map((e) => [e.field === "" ? "form" : e.field, e.message]),
+      ) as FieldErrors,
     };
   }
   throw new Error(`POST /api/register: ${response.status}`);

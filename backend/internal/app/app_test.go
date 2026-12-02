@@ -34,21 +34,32 @@ func newHandlerWithDB(t *testing.T, static fstest.MapFS) (http.Handler, *sql.DB)
 	return h, conn
 }
 
-// do отправляет запрос в приложение на localhost; body — JSON или пустая строка,
-// session — токен сессии для cookie или пустая строка.
-func do(t *testing.T, h http.Handler, method, path, body string, session ...string) *httptest.ResponseRecorder {
+// register отправляет запрос регистрации на localhost.
+func register(t *testing.T, h http.Handler, body string) *httptest.ResponseRecorder {
+	t.Helper()
+	return send(t, h, "localhost:8080", http.MethodPost, "/api/register", body, "")
+}
+
+// send отправляет запрос на host; session — токен сессии для cookie или пустая строка.
+func send(t *testing.T, h http.Handler, host, method, path, body, session string) *httptest.ResponseRecorder {
 	t.Helper()
 	req := httptest.NewRequest(method, path, strings.NewReader(body))
-	req.Host = "localhost:8080"
+	req.Host = host
 	if body != "" {
 		req.Header.Set("Content-Type", "application/json")
 	}
-	for _, token := range session {
-		req.Header.Set("Cookie", "session="+token)
+	if session != "" {
+		req.Header.Set("Cookie", "session="+session)
 	}
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
 	return rec
+}
+
+// getMe запрашивает «кто я» с токеном сессии.
+func getMe(t *testing.T, h http.Handler, session string) *httptest.ResponseRecorder {
+	t.Helper()
+	return send(t, h, "localhost:8080", http.MethodGet, "/api/me", "", session)
 }
 
 func TestHealth(t *testing.T) {
@@ -133,7 +144,7 @@ func sessionCookie(t *testing.T, rec *httptest.ResponseRecorder) *http.Cookie {
 func TestRegisterStartsSession(t *testing.T) {
 	h := newHandler(t, fstest.MapFS{})
 
-	rec := do(t, h, http.MethodPost, "/api/register", registerBody("  Иван Петров ", "Ivan@Example.com", "ivan"))
+	rec := register(t, h, registerBody("  Иван Петров ", "Ivan@Example.com", "ivan"))
 
 	want := `{"email":"ivan@example.com","name":"Иван Петров","username":"ivan"}` + "\n"
 	if rec.Code != http.StatusCreated || rec.Body.String() != want {
@@ -147,7 +158,7 @@ func TestRegisterStartsSession(t *testing.T) {
 		t.Error("session cookie is Secure on localhost")
 	}
 
-	me := do(t, h, http.MethodGet, "/api/me", "", cookie.Value)
+	me := getMe(t, h, cookie.Value)
 	if me.Code != http.StatusOK || me.Body.String() != want {
 		t.Errorf("GET /api/me = %d %q, want 200 %q", me.Code, me.Body.String(), want)
 	}
@@ -155,11 +166,7 @@ func TestRegisterStartsSession(t *testing.T) {
 
 func TestSessionCookieIsSecureOutsideLocalhost(t *testing.T) {
 	h := newHandler(t, fstest.MapFS{})
-	req := httptest.NewRequest(http.MethodPost, "/api/register", strings.NewReader(registerBody("Иван", "ivan@example.com", "ivan")))
-	req.Host = "calendar.example.com"
-	req.Header.Set("Content-Type", "application/json")
-	rec := httptest.NewRecorder()
-	h.ServeHTTP(rec, req)
+	rec := send(t, h, "calendar.example.com", http.MethodPost, "/api/register", registerBody("Иван", "ivan@example.com", "ivan"), "")
 
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("POST /api/register = %d %q, want 201", rec.Code, rec.Body.String())
@@ -171,7 +178,7 @@ func TestSessionCookieIsSecureOutsideLocalhost(t *testing.T) {
 
 func TestRegisterRejectsTakenUsernameAndEmail(t *testing.T) {
 	h := newHandler(t, fstest.MapFS{})
-	if rec := do(t, h, http.MethodPost, "/api/register", registerBody("Иван", "ivan@example.com", "ivan")); rec.Code != http.StatusCreated {
+	if rec := register(t, h, registerBody("Иван", "ivan@example.com", "ivan")); rec.Code != http.StatusCreated {
 		t.Fatalf("first POST /api/register = %d %q", rec.Code, rec.Body.String())
 	}
 
@@ -179,7 +186,7 @@ func TestRegisterRejectsTakenUsernameAndEmail(t *testing.T) {
 		{"username", registerBody("Пётр", "petr@example.com", "ivan"), `{"field":"username","message":"Этот логин уже занят"}`},
 		{"email in other case", registerBody("Пётр", "IVAN@example.COM", "petr"), `{"field":"email","message":"Эта почта уже зарегистрирована"}`},
 	} {
-		rec := do(t, h, http.MethodPost, "/api/register", tc.body)
+		rec := register(t, h, tc.body)
 		if rec.Code != http.StatusConflict || rec.Body.String() != tc.want+"\n" {
 			t.Errorf("%s: POST /api/register = %d %q, want 409 %s", tc.name, rec.Code, rec.Body.String(), tc.want)
 		}
@@ -192,12 +199,14 @@ func TestRegisterRejectsInvalidFields(t *testing.T) {
 		{"reserved username", registerBody("Иван", "ivan@example.com", "event-types"), "username", "Этот логин зарезервирован, выберите другой"},
 		{"blank name", registerBody("   ", "ivan@example.com", "ivan"), "name", "Имя: от 1 до 100 символов"},
 		{"email without domain", registerBody("Иван", "ivan@localhost", "ivan"), "email", "Введите почту в формате name@example.com"},
+		{"long name", registerBody(strings.Repeat("и", 101), "ivan@example.com", "ivan"), "name", "Имя: от 1 до 100 символов"},
 		{"short username", registerBody("Иван", "ivan@example.com", "iv"), "username", "Логин: 3–30 символов, латиница в нижнем регистре, цифры и дефис не по краям"},
+		{"long username", registerBody("Иван", "ivan@example.com", strings.Repeat("i", 31)), "username", "Логин: 3–30 символов, латиница в нижнем регистре, цифры и дефис не по краям"},
 		{"short password", `{"name":"Иван","email":"ivan@example.com","username":"ivan","password":"*******"}`, "password", "Пароль: от 8 до 72 символов"},
 		// 40 кириллических символов — 80 байт: схема их пропускает, bcrypt — нет.
 		{"password over 72 bytes", `{"name":"Иван","email":"ivan@example.com","username":"ivan","password":"` + strings.Repeat("ж", 40) + `"}`, "password", "Пароль: от 8 до 72 символов"},
 	} {
-		rec := do(t, h, http.MethodPost, "/api/register", tc.body)
+		rec := register(t, h, tc.body)
 		want := `{"errors":[{"field":"` + tc.field + `","message":"` + tc.message + `"}]}` + "\n"
 		if rec.Code != http.StatusUnprocessableEntity || rec.Body.String() != want {
 			t.Errorf("%s: POST /api/register = %d %q, want 422 %q", tc.name, rec.Code, rec.Body.String(), want)
@@ -207,22 +216,19 @@ func TestRegisterRejectsInvalidFields(t *testing.T) {
 
 func TestMeWithoutValidSession(t *testing.T) {
 	h, conn := newHandlerWithDB(t, fstest.MapFS{})
-	rec := do(t, h, http.MethodPost, "/api/register", registerBody("Иван", "ivan@example.com", "ivan"))
+	rec := register(t, h, registerBody("Иван", "ivan@example.com", "ivan"))
 	expired := sessionCookie(t, rec)
 	// Ждать 30 дней тест не может — сдвигаем срок сессии в прошлое.
 	if _, err := conn.ExecContext(t.Context(), "UPDATE sessions SET expires_at = 0"); err != nil {
 		t.Fatal(err)
 	}
 
-	for _, tc := range []struct {
-		name    string
-		session []string
-	}{
-		{"no cookie", nil},
-		{"unknown token", []string{"unknown"}},
-		{"expired session", []string{expired.Value}},
+	for _, tc := range []struct{ name, session string }{
+		{"no cookie", ""},
+		{"unknown token", "unknown"},
+		{"expired session", expired.Value},
 	} {
-		rec := do(t, h, http.MethodGet, "/api/me", "", tc.session...)
+		rec := getMe(t, h, tc.session)
 		if rec.Code != http.StatusUnauthorized || rec.Body.String() != `{"message":"Нужно войти"}`+"\n" {
 			t.Errorf("%s: GET /api/me = %d %q, want 401", tc.name, rec.Code, rec.Body.String())
 		}
