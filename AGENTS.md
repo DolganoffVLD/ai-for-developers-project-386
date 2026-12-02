@@ -43,6 +43,9 @@ Generated, never edit by hand: `api/openapi.yaml`,
   [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/):
   `<type>(<scope>): <description>`, description in Russian, imperative,
   lowercase, no trailing period — `feat(booking): добавить форму записи гостя`.
+- Start every task with `git fetch origin main`, then branch from and diff
+  against `origin/main`, never the local `main`: it may be stale or checked
+  out in another worktree.
 - Each task gets a branch from `main` named `Vladislav/<topic>`; changes reach
   `main` only through a pull request. Push and create or merge PRs only when
   the owner asks.
