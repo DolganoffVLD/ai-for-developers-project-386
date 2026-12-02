@@ -46,9 +46,10 @@ Generated, never edit by hand: `api/openapi.yaml`,
 - Start every task with `git fetch origin main`, then branch from and diff
   against `origin/main`, never the local `main`: it may be stale or checked
   out in another worktree.
-- Each task gets a branch from `main` named `Vladislav/<topic>`; changes reach
-  `main` only through a pull request. Push and create or merge PRs only when
-  the owner asks.
+- Each ticket (GitHub issue) gets its own branch named `Vladislav/<topic>` and
+  its own PR, even when a spec names one branch for the whole feature; changes
+  reach `main` only through a pull request. Push and create or merge PRs only
+  when the owner asks.
 - Do not edit, rename or delete `.github/workflows/hexlet-check.yml`; do not
   rename the repository; never commit secrets or `.env` files.
 - Never disable a lint rule to get a change through. An exception is narrow

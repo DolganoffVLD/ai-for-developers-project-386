@@ -77,10 +77,18 @@ run = [
 
 [tasks."gen:check"]
 description = "Сгенерированный код совпадает с контрактом"
-run = [
-  { task = "gen" },
-  "git diff --exit-code -- api/openapi.yaml backend/internal/api/api.gen.go frontend/src/api/schema.d.ts",
-]
+# Сравниваем файлы до и после генерации, а не с индексом git: так проверка
+# не падает локально на ещё не добавленных в индекс изменениях контракта.
+run = """
+files="api/openapi.yaml backend/internal/api/api.gen.go frontend/src/api/schema.d.ts"
+before=$(cat $files | shasum)
+mise run gen
+if [ "$(cat $files | shasum)" != "$before" ]; then
+  echo "Сгенерированный код не совпадал с api/main.tsp — mise run gen его обновил:" >&2
+  git diff --stat -- $files >&2
+  exit 1
+fi
+"""
 
 [tasks.build]
 description = "Собрать SPA и бинарник bin/server со встроенным SPA"

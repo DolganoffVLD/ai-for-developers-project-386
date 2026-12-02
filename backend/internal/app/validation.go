@@ -19,7 +19,8 @@ func init() {
 	openapi3.DefineStringFormatValidator("email", openapi3.NewRegexpFormatValidator(openapi3.FormatOfStringForEmail))
 }
 
-// fieldMessage — сообщение для показа под полем формы.
+// fieldMessage — сообщение для показа под полем формы. Ищем по пути маршрута, а не
+// по operationId: во встроенной спецификации oapi-codegen меняет его регистр (Register).
 type fieldMessage struct{ path, field, text string }
 
 var fieldMessages = []fieldMessage{
