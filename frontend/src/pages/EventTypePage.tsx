@@ -26,32 +26,7 @@ import {
   listSlots,
   type Slot,
 } from "../api/client";
-
-// dateIn — дата момента iso в поясе timeZone, «ГГГГ-ММ-ДД» (формат дат DatePicker).
-function dateIn(timeZone: string, iso: string) {
-  return new Intl.DateTimeFormat("en-CA", { timeZone }).format(new Date(iso));
-}
-
-// timeIn — время момента iso в поясе timeZone, «ЧЧ:ММ».
-function timeIn(timeZone: string, iso: string) {
-  return new Intl.DateTimeFormat("ru-RU", { timeZone, hour: "2-digit", minute: "2-digit" }).format(
-    new Date(iso),
-  );
-}
-
-// longDateIn — дата момента iso в поясе timeZone словами: «вторник, 8 декабря 2026 г.».
-function longDateIn(timeZone: string, iso: string) {
-  return new Intl.DateTimeFormat("ru-RU", {
-    timeZone,
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  }).format(new Date(iso));
-}
-
-// Подпись пояса владельца (Owner.timeZone — Europe/Moscow, без перехода на летнее время).
-const ZONE_CAPTION = "по Москве (UTC+3)";
+import { dateIn, longDateIn, timeIn, ZONE_CAPTION } from "../format";
 
 // Страница записи на тип встречи: календарь окна записи, свободное время выбранного дня,
 // форма гостя и экран успеха.

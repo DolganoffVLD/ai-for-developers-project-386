@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"net/http"
 	"strings"
 	"time"
 
@@ -24,23 +23,6 @@ var _ StrictServerInterface = (*Server)(nil)
 // NewServer возвращает сервер, хранящий данные в базе conn; now сообщает текущий момент.
 func NewServer(conn *sql.DB, now func() time.Time) *Server {
 	return &Server{queries: db.New(conn), now: now}
-}
-
-// errNotImplemented возвращают операции, которые контракт уже описывает, а сервер ещё нет.
-// Ответ 501 не входит в контракт: его даёт StrictOptions, а не сгенерированные типы.
-var errNotImplemented = errors.New("не реализовано")
-
-// StrictOptions — обработчики ошибок для NewStrictHandlerWithOptions: errNotImplemented → 501.
-func StrictOptions() StrictHTTPServerOptions {
-	return StrictHTTPServerOptions{
-		ResponseErrorHandlerFunc: func(w http.ResponseWriter, _ *http.Request, err error) {
-			if errors.Is(err, errNotImplemented) {
-				http.Error(w, err.Error(), http.StatusNotImplemented)
-				return
-			}
-			http.Error(w, err.Error(), http.StatusInternalServerError)
-		},
-	}
 }
 
 // GetHealth сообщает, что сервер запущен.
@@ -209,17 +191,29 @@ func (s *Server) CreateBooking(ctx context.Context, request CreateBookingRequest
 	if err != nil {
 		return nil, fmt.Errorf("create booking: %w", err)
 	}
-	return CreateBooking201JSONResponse{
+	return CreateBooking201JSONResponse(bookingFromDB(row, eventType)), nil
+}
+
+// ListUpcomingBookings возвращает бронирования всех типов, которые ещё не закончились, по возрастанию начала.
+func (s *Server) ListUpcomingBookings(ctx context.Context, _ ListUpcomingBookingsRequestObject) (ListUpcomingBookingsResponseObject, error) {
+	rows, err := s.queries.ListUpcomingBookings(ctx, s.now().Unix())
+	if err != nil {
+		return nil, fmt.Errorf("list upcoming bookings: %w", err)
+	}
+	list := ListUpcomingBookings200JSONResponse{}
+	for _, row := range rows {
+		list = append(list, bookingFromDB(row.Booking, row.EventType))
+	}
+	return list, nil
+}
+
+func bookingFromDB(row db.Booking, eventType db.EventType) Booking {
+	return Booking{
 		Id:         row.ID,
 		EventType:  eventTypeFromDB(eventType),
 		Start:      time.Unix(row.StartAt, 0).UTC(),
 		End:        time.Unix(row.EndAt, 0).UTC(),
 		GuestName:  row.GuestName,
 		GuestEmail: row.GuestEmail,
-	}, nil
-}
-
-// ListUpcomingBookings — заглушка.
-func (*Server) ListUpcomingBookings(_ context.Context, _ ListUpcomingBookingsRequestObject) (ListUpcomingBookingsResponseObject, error) {
-	return nil, errNotImplemented
+	}
 }

@@ -160,3 +160,50 @@ func (q *Queries) ListEventTypes(ctx context.Context) ([]EventType, error) {
 	}
 	return items, nil
 }
+
+const listUpcomingBookings = `-- name: ListUpcomingBookings :many
+SELECT b.id, b.event_type_id, b.start_at, b.end_at, b.guest_name, b.guest_email, b.created_at, e.id, e.title, e.description, e.duration_minutes
+FROM bookings b JOIN event_types e ON e.id = b.event_type_id
+WHERE b.end_at > ?1
+ORDER BY b.start_at
+`
+
+type ListUpcomingBookingsRow struct {
+	Booking   Booking
+	EventType EventType
+}
+
+func (q *Queries) ListUpcomingBookings(ctx context.Context, now int64) ([]ListUpcomingBookingsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listUpcomingBookings, now)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListUpcomingBookingsRow
+	for rows.Next() {
+		var i ListUpcomingBookingsRow
+		if err := rows.Scan(
+			&i.Booking.ID,
+			&i.Booking.EventTypeID,
+			&i.Booking.StartAt,
+			&i.Booking.EndAt,
+			&i.Booking.GuestName,
+			&i.Booking.GuestEmail,
+			&i.Booking.CreatedAt,
+			&i.EventType.ID,
+			&i.EventType.Title,
+			&i.EventType.Description,
+			&i.EventType.DurationMinutes,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}

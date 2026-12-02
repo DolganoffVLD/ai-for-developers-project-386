@@ -21,3 +21,9 @@ WHERE NOT EXISTS (
   WHERE b.start_at < sqlc.arg(end_at) AND sqlc.arg(start_at) < b.end_at
 )
 RETURNING *;
+
+-- name: ListUpcomingBookings :many
+SELECT sqlc.embed(b), sqlc.embed(e)
+FROM bookings b JOIN event_types e ON e.id = b.event_type_id
+WHERE b.end_at > sqlc.arg(now)
+ORDER BY b.start_at;

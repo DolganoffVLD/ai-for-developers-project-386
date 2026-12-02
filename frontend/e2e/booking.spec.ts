@@ -19,18 +19,19 @@ async function book(page: Page, name: string, email: string) {
   await page.getByRole("button", { name: "Записаться" }).click();
 }
 
-test("гость записывается на первый свободный слот, второй гость на то же время видит конфликт", async ({
+test("владелец создаёт тип, гость записывается на первый свободный слот, второй гость на то же время видит конфликт, владелец видит запись в предстоящих", async ({
   page,
   browser,
-  request,
 }) => {
   // База e2e переживает запуски, поэтому тип встречи каждый раз новый.
   const id = `e2e-booking-${Date.now()}`;
   const title = `Созвон ${id}`;
-  const created = await request.post("/api/event-types", {
-    data: { id, title, durationMinutes: 30 },
-  });
-  expect(created.status()).toBe(201);
+  await page.goto("/admin/event-types");
+  await page.getByLabel("Id").fill(id);
+  await page.getByLabel("Название").fill(title);
+  await page.getByLabel("Длительность, минут").fill("30");
+  await page.getByRole("button", { name: "Создать" }).click();
+  await expect(page.getByRole("link", { name: `/book/${id}` })).toBeVisible();
 
   // Два гостя одновременно выбрали одно и то же время.
   const other = await (await browser.newContext()).newPage();
@@ -56,4 +57,13 @@ test("гость записывается на первый свободный �
   await chooseFirstSlot(other);
   await expect(other.getByLabel("Имя")).toHaveValue("Пётр Иванов");
   await expect(other.getByLabel("Почта")).toHaveValue("petr@example.com");
+
+  // Владелец видит запись первого гостя в «Предстоящих встречах».
+  await page.goto("/admin/event-types");
+  await page.getByRole("link", { name: "Предстоящие встречи" }).click();
+  await expect(page).toHaveURL("/admin/bookings");
+  const item = page.getByRole("listitem").filter({ hasText: title });
+  await expect(item.getByText(`${slot} по Москве (UTC+3)`)).toBeVisible();
+  await expect(item.getByText(`${title}, 30 минут`)).toBeVisible();
+  await expect(item.getByText("Анна Смирнова, anna@example.com")).toBeVisible();
 });

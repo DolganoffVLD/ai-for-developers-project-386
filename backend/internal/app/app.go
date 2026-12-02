@@ -24,7 +24,7 @@ func NewHandler(static fs.FS, conn *sql.DB, now func() time.Time) (http.Handler,
 	spec.Servers = nil
 
 	apiMux := http.NewServeMux()
-	api.HandlerFromMux(api.NewStrictHandlerWithOptions(api.NewServer(conn, now), nil, api.StrictOptions()), apiMux)
+	api.HandlerFromMux(api.NewStrictHandler(api.NewServer(conn, now), nil), apiMux)
 
 	mux := http.NewServeMux()
 	mux.Handle("/api/", middleware.OapiRequestValidatorWithOptions(spec, validationOptions())(apiMux))
