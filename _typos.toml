@@ -1,0 +1,4 @@
+[files]
+# api.gen.go сгенерирован oapi-codegen: в нём спецификация, встроенная как base64,
+# и случайные куски base64 typos принимает за опечатки. Исключение согласовано с владельцем.
+extend-exclude = ["backend/internal/api/api.gen.go"]

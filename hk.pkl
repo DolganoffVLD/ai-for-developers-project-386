@@ -20,14 +20,14 @@ local linters = new Mapping<String, Step> {
   ["oxlint"] {
     glob = frontendSources
     dir = "frontend"
-    check = "npx --no -- oxlint --deny-warnings {{files}}"
-    fix = "npx --no -- oxlint --deny-warnings --fix {{files}}"
+    check = "npx --no -- oxlint --deny-warnings --no-error-on-unmatched-pattern {{files}}"
+    fix = "npx --no -- oxlint --deny-warnings --no-error-on-unmatched-pattern --fix {{files}}"
   }
   ["oxfmt"] {
     glob = List("**/*.ts", "**/*.tsx", "**/*.json", "**/*.html")
     dir = "frontend"
-    check = "npx --no -- oxfmt --check {{files}}"
-    fix = "npx --no -- oxfmt {{files}}"
+    check = "npx --no -- oxfmt --check --no-error-on-unmatched-pattern {{files}}"
+    fix = "npx --no -- oxfmt --no-error-on-unmatched-pattern {{files}}"
   }
 }
 
