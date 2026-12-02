@@ -26,7 +26,7 @@ import {
   listSlots,
   type Slot,
 } from "../api/client";
-import { dateIn, longDateIn, timeIn, ZONE_CAPTION } from "../format";
+import { dateIn, longDateIn, timeIn, timeRangeIn, ZONE_CAPTION } from "../format";
 
 // Страница записи на тип встречи: календарь окна записи, свободное время выбранного дня,
 // форма гостя и экран успеха.
@@ -96,9 +96,7 @@ export function EventTypePage() {
           <Title order={1}>Вы записаны</Title>
           <Text fw={500}>{booking.eventType.title}</Text>
           <Text>{longDateIn(timeZone, booking.start)}</Text>
-          <Text>
-            {timeIn(timeZone, booking.start)}–{timeIn(timeZone, booking.end)} {ZONE_CAPTION}
-          </Text>
+          <Text>{timeRangeIn(timeZone, booking.start, booking.end)}</Text>
           {backLink}
         </Stack>
       </Container>
