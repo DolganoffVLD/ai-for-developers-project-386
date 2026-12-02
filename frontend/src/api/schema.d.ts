@@ -21,10 +21,110 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Войти по логину или почте и паролю. */
+        post: operations["login"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Выйти: удалить сессию и стереть cookie. */
+        post: operations["logout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Кто я: владелец текущей сессии. */
+        get: operations["getMe"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/register": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Зарегистрировать владельца и сразу начать его сессию. */
+        post: operations["register"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * @description Заголовок `Set-Cookie`, стирающий cookie сессии.
+         * @example session=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax
+         */
+        ClearedSessionCookie: string;
+        /** @description Логин или почта уже заняты другим владельцем. */
+        ConflictError: {
+            /**
+             * @description Какое поле занято.
+             * @example username
+             * @enum {string}
+             */
+            field: "username" | "email";
+            /**
+             * @description Сообщение для показа под полем.
+             * @example Этот логин уже занят
+             */
+            message: string;
+        };
+        /** @description Ошибка в одном поле запроса. */
+        FieldError: {
+            /**
+             * @description Имя поля запроса, например `username`.
+             * @example username
+             */
+            field: string;
+            /**
+             * @description Что не так, по-русски.
+             * @example Логин: 3–30 символов, латиница, цифры и дефис не по краям
+             */
+            message: string;
+        };
         /**
          * @description Состояние сервера.
          * @example {
@@ -38,6 +138,63 @@ export interface components {
              * @enum {string}
              */
             status: "ok";
+        };
+        /** @description Данные для входа. */
+        LoginRequest: {
+            /** @description Логин или почта, регистр не важен. */
+            login: string;
+            /** @description Пароль. */
+            password: string;
+        };
+        /** @description Владелец календаря. */
+        Owner: {
+            /**
+             * @description Имя, которое видит гость.
+             * @example Иван Петров
+             */
+            name: string;
+            /**
+             * @description Почта в нижнем регистре.
+             * @example ivan@example.com
+             */
+            email: string;
+            /**
+             * @description Логин в нижнем регистре — первая часть публичной ссылки.
+             * @example ivan
+             */
+            username: string;
+        };
+        /** @description Данные для регистрации владельца. */
+        RegisterRequest: {
+            /** @description Имя; пробелы по краям обрезаются. */
+            name: string;
+            /**
+             * Format: email
+             * @description Почта; уникальна без учёта регистра.
+             */
+            email: string;
+            /** @description Логин: 3–30 символов, латиница, цифры и дефис не по краям; уникален и хранится в нижнем регистре. */
+            username: string;
+            /** @description Пароль: от 8 до 72 символов; сервер дополнительно проверяет, что он не длиннее 72 байт (предел bcrypt). */
+            password: string;
+        };
+        /**
+         * @description Заголовок `Set-Cookie` с токеном новой сессии.
+         * @example session=7Hk2vQ9xLm4pR8sT1wYz; Path=/; Max-Age=2592000; HttpOnly; SameSite=Lax
+         */
+        SessionCookie: string;
+        /** @description Нет действующей сессии или неверные данные входа. */
+        UnauthorizedError: {
+            /**
+             * @description Сообщение для показа.
+             * @example Неверный логин или пароль
+             */
+            message: string;
+        };
+        /** @description Запрос не прошёл проверку: список ошибок по полям. */
+        ValidationError: {
+            /** @description Ошибки по полям. */
+            errors: components["schemas"]["FieldError"][];
         };
     };
     responses: never;
@@ -69,6 +226,189 @@ export interface operations {
                      *     }
                      */
                     "application/json": components["schemas"]["Health"];
+                };
+            };
+        };
+    };
+    login: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "login": "ivan@example.com",
+                 *       "password": "********"
+                 *     }
+                 */
+                "application/json": components["schemas"]["LoginRequest"];
+            };
+        };
+        responses: {
+            /** @description Владелец вошёл: ответ выставляет cookie сессии. */
+            200: {
+                headers: {
+                    /** @description Cookie сессии на 30 дней: `HttpOnly`, `SameSite=Lax`, `Secure` вне localhost. */
+                    "Set-Cookie": components["schemas"]["SessionCookie"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "name": "Иван Петров",
+                     *       "email": "ivan@example.com",
+                     *       "username": "ivan"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Owner"];
+                };
+            };
+            /** @description Нет действующей сессии или неверные данные входа. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthorizedError"];
+                };
+            };
+            /** @description Запрос не прошёл проверку: список ошибок по полям. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationError"];
+                };
+            };
+        };
+    };
+    logout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                /** @description Токен сессии. */
+                session?: string;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description There is no content to send for this request, but the headers may be useful. */
+            204: {
+                headers: {
+                    /** @description Стирает cookie сессии. */
+                    "Set-Cookie": components["schemas"]["ClearedSessionCookie"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getMe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                /** @description Токен сессии. */
+                session?: string;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request has succeeded. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "name": "Иван Петров",
+                     *       "email": "ivan@example.com",
+                     *       "username": "ivan"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Owner"];
+                };
+            };
+            /** @description Нет действующей сессии или неверные данные входа. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "message": "Нужно войти"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["UnauthorizedError"];
+                };
+            };
+        };
+    };
+    register: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "name": "Иван Петров",
+                 *       "email": "ivan@example.com",
+                 *       "username": "ivan",
+                 *       "password": "********"
+                 *     }
+                 */
+                "application/json": components["schemas"]["RegisterRequest"];
+            };
+        };
+        responses: {
+            /** @description Владелец вошёл: ответ выставляет cookie сессии. */
+            201: {
+                headers: {
+                    /** @description Cookie сессии на 30 дней: `HttpOnly`, `SameSite=Lax`, `Secure` вне localhost. */
+                    "Set-Cookie": components["schemas"]["SessionCookie"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "name": "Иван Петров",
+                     *       "email": "ivan@example.com",
+                     *       "username": "ivan"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Owner"];
+                };
+            };
+            /** @description Логин или почта уже заняты другим владельцем. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConflictError"];
+                };
+            };
+            /** @description Запрос не прошёл проверку: список ошибок по полям. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidationError"];
                 };
             };
         };
