@@ -25,7 +25,7 @@ type fieldMessage struct{ path, field, text string }
 var fieldMessages = []fieldMessage{
 	{"/api/register", "name", "Имя: от 1 до 100 символов"},
 	{"/api/register", "email", "Введите почту в формате name@example.com"},
-	{"/api/register", "username", "Логин: 3–30 символов, латиница, цифры и дефис не по краям"},
+	{"/api/register", "username", "Логин: 3–30 символов, латиница в нижнем регистре, цифры и дефис не по краям"},
 	{"/api/register", "password", "Пароль: от 8 до 72 символов"},
 	{"/api/login", "login", "Введите логин или почту"},
 	{"/api/login", "password", "Введите пароль"},

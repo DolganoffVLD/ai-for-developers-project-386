@@ -38,24 +38,26 @@ func TestRegisterRejectsInvalidUsername(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	body := `{"name":"Иван","email":"ivan@example.com","username":"-ivan","password":"********"}`
-	req := httptest.NewRequest(http.MethodPost, "/api/register", strings.NewReader(body))
-	req.Header.Set("Content-Type", "application/json")
-	rec := httptest.NewRecorder()
-	h.ServeHTTP(rec, req)
+	want := "Логин: 3–30 символов, латиница в нижнем регистре, цифры и дефис не по краям"
+	for _, username := range []string{"-ivan", "Ivan"} {
+		body := `{"name":"Иван","email":"ivan@example.com","username":"` + username + `","password":"********"}`
+		req := httptest.NewRequest(http.MethodPost, "/api/register", strings.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
 
-	if rec.Code != http.StatusUnprocessableEntity {
-		t.Fatalf("POST /api/register = %d %q, want 422", rec.Code, rec.Body.String())
-	}
-	var got struct {
-		Errors []struct{ Field, Message string }
-	}
-	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
-		t.Fatalf("decode %q: %v", rec.Body.String(), err)
-	}
-	want := "Логин: 3–30 символов, латиница, цифры и дефис не по краям"
-	if len(got.Errors) != 1 || got.Errors[0].Field != "username" || got.Errors[0].Message != want {
-		t.Errorf("errors = %+v, want one username error %q", got.Errors, want)
+		if rec.Code != http.StatusUnprocessableEntity {
+			t.Fatalf("username %q: POST /api/register = %d %q, want 422", username, rec.Code, rec.Body.String())
+		}
+		var got struct {
+			Errors []struct{ Field, Message string }
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+			t.Fatalf("decode %q: %v", rec.Body.String(), err)
+		}
+		if len(got.Errors) != 1 || got.Errors[0].Field != "username" || got.Errors[0].Message != want {
+			t.Errorf("username %q: errors = %+v, want one username error %q", username, got.Errors, want)
+		}
 	}
 }
 
