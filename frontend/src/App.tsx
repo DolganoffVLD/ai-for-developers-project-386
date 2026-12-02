@@ -4,6 +4,7 @@ import { createBrowserRouter, RouterProvider } from "react-router";
 
 import { BookPage } from "./pages/BookPage";
 import { HomePage } from "./pages/HomePage";
+import { LoginPage } from "./pages/LoginPage";
 import { MePage } from "./pages/MePage";
 import { RegisterPage } from "./pages/RegisterPage";
 
@@ -11,6 +12,7 @@ const router = createBrowserRouter([
   { path: "/", element: <HomePage /> },
   { path: "/book", element: <BookPage /> },
   { path: "/register", element: <RegisterPage /> },
+  { path: "/login", element: <LoginPage /> },
   { path: "/me", element: <MePage /> },
 ]);
 

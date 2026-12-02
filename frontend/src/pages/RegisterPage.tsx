@@ -1,7 +1,16 @@
-import { Button, Container, PasswordInput, Stack, Text, TextInput, Title } from "@mantine/core";
+import {
+  Anchor,
+  Button,
+  Container,
+  PasswordInput,
+  Stack,
+  Text,
+  TextInput,
+  Title,
+} from "@mantine/core";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
-import { useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
 
 import { type FieldErrors, register, type RegisterRequest } from "../api/client";
 
@@ -111,6 +120,12 @@ export function RegisterPage() {
           <Button type="submit" loading={mutation.isPending}>
             Зарегистрироваться
           </Button>
+          <Text size="sm">
+            Уже есть аккаунт?{" "}
+            <Anchor component={Link} to="/login">
+              Войти
+            </Anchor>
+          </Text>
         </Stack>
       </form>
     </Container>

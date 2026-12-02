@@ -39,24 +39,16 @@ func NewServer(conn *sql.DB) *Server {
 	return &Server{queries: db.New(conn)}
 }
 
-// errNotImplemented — операция уже описана в контракте, но ещё не реализована.
-var errNotImplemented = errors.New("not implemented")
-
 // localhostKey — запрос пришёл на localhost: cookie сессии ставится без Secure.
 type localhostKey struct{}
 
-// StrictOptions — обработчики ошибок для NewStrictHandlerWithOptions:
-// нереализованная операция отвечает 501.
+// StrictOptions — обработчики ошибок для NewStrictHandlerWithOptions.
 func StrictOptions() StrictHTTPServerOptions {
 	return StrictHTTPServerOptions{
 		RequestErrorHandlerFunc: func(w http.ResponseWriter, _ *http.Request, err error) {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 		},
 		ResponseErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
-			if errors.Is(err, errNotImplemented) {
-				http.Error(w, http.StatusText(http.StatusNotImplemented), http.StatusNotImplemented)
-				return
-			}
 			slog.Error("request failed", "path", r.URL.Path, "error", err)
 			http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
 		},
@@ -169,6 +161,11 @@ func (s *Server) startSession(ctx context.Context, ownerID int64) (string, error
 	}); err != nil {
 		return "", fmt.Errorf("create session: %w", err)
 	}
+	return sessionCookie(ctx, token, int(sessionTTL/time.Second)), nil
+}
+
+// sessionCookie возвращает заголовок Set-Cookie сессии; maxAge < 0 стирает cookie.
+func sessionCookie(ctx context.Context, token string, maxAge int) string {
 	local, _ := ctx.Value(localhostKey{}).(bool)
 	// Без Secure только на localhost: локально приложение работает по http,
 	// а Safari не принимает там Secure-cookie. Исключение согласовано с владельцем.
@@ -176,26 +173,53 @@ func (s *Server) startSession(ctx context.Context, ownerID int64) (string, error
 		Name:     "session",
 		Value:    token,
 		Path:     "/",
-		MaxAge:   int(sessionTTL / time.Second),
+		MaxAge:   maxAge,
 		HttpOnly: true,
 		Secure:   !local,
 		SameSite: http.SameSiteLaxMode,
 	}
-	return cookie.String(), nil
+	return cookie.String()
 }
 
 func ownerFromDB(o db.Owner) Owner {
 	return Owner{Name: o.Name, Email: o.Email, Username: o.Username}
 }
 
-// Login пока не реализован.
-func (*Server) Login(_ context.Context, _ LoginRequestObject) (LoginResponseObject, error) {
-	return nil, errNotImplemented
+// Login начинает сессию владельца, найденного по логину или почте.
+// Неизвестный владелец и неверный пароль дают один и тот же ответ.
+func (s *Server) Login(ctx context.Context, request LoginRequestObject) (LoginResponseObject, error) {
+	wrong := Login401JSONResponse{Message: "Неверный логин или пароль"}
+	owner, err := s.queries.GetOwnerByLogin(ctx, strings.ToLower(request.Body.Login))
+	if errors.Is(err, sql.ErrNoRows) {
+		return wrong, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("get owner by login: %w", err)
+	}
+	if bcrypt.CompareHashAndPassword([]byte(owner.PasswordHash), []byte(request.Body.Password)) != nil {
+		return wrong, nil
+	}
+
+	cookie, err := s.startSession(ctx, owner.ID)
+	if err != nil {
+		return nil, err
+	}
+	return Login200JSONResponse{
+		Body:    ownerFromDB(owner),
+		Headers: Login200ResponseHeaders{SetCookie: cookie},
+	}, nil
 }
 
-// Logout пока не реализован.
-func (*Server) Logout(_ context.Context, _ LogoutRequestObject) (LogoutResponseObject, error) {
-	return nil, errNotImplemented
+// Logout удаляет сессию и стирает cookie; без сессии просто стирает cookie.
+func (s *Server) Logout(ctx context.Context, request LogoutRequestObject) (LogoutResponseObject, error) {
+	if request.Params.Session != nil {
+		if err := s.queries.DeleteSession(ctx, *request.Params.Session); err != nil {
+			return nil, fmt.Errorf("delete session: %w", err)
+		}
+	}
+	return Logout204Response{
+		Headers: Logout204ResponseHeaders{SetCookie: sessionCookie(ctx, "", -1)},
+	}, nil
 }
 
 // GetMe возвращает владельца действующей сессии.
