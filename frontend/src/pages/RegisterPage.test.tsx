@@ -42,6 +42,7 @@ function renderPage() {
           <Routes>
             <Route path="/register" element={<RegisterPage />} />
             <Route path="/me" element={<MePage />} />
+            <Route path="/login" element={<p>Страница входа</p>} />
           </Routes>
         </MemoryRouter>
       </QueryClientProvider>
@@ -157,4 +158,13 @@ test("ошибка сервера показывается над кнопкой
   expect(
     await screen.findByText("Не удалось зарегистрироваться, попробуйте ещё раз"),
   ).toBeInTheDocument();
+});
+
+test("с регистрации можно перейти на вход", () => {
+  stubApi(() => json(201, owner));
+  renderPage();
+
+  fireEvent.click(screen.getByRole("link", { name: "Войти" }));
+
+  expect(screen.getByText("Страница входа")).toBeInTheDocument();
 });

@@ -58,6 +58,33 @@ func (q *Queries) CreateSession(ctx context.Context, arg CreateSessionParams) er
 	return err
 }
 
+const deleteSession = `-- name: DeleteSession :exec
+DELETE FROM sessions WHERE token = ?
+`
+
+func (q *Queries) DeleteSession(ctx context.Context, token string) error {
+	_, err := q.db.ExecContext(ctx, deleteSession, token)
+	return err
+}
+
+const getOwnerByUsernameOrEmail = `-- name: GetOwnerByUsernameOrEmail :one
+SELECT id, name, email, username, password_hash, created_at FROM owners WHERE username = ?1 OR email = ?1
+`
+
+func (q *Queries) GetOwnerByUsernameOrEmail(ctx context.Context, login string) (Owner, error) {
+	row := q.db.QueryRowContext(ctx, getOwnerByUsernameOrEmail, login)
+	var i Owner
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Email,
+		&i.Username,
+		&i.PasswordHash,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
 const getSessionOwner = `-- name: GetSessionOwner :one
 SELECT owners.id, owners.name, owners.email, owners.username, owners.password_hash, owners.created_at
 FROM sessions

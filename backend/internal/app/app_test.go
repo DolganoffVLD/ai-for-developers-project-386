@@ -107,24 +107,6 @@ func TestRegisterRejectsInvalidUsername(t *testing.T) {
 	}
 }
 
-func TestAuthOperationsNotImplemented(t *testing.T) {
-	h := newHandler(t, fstest.MapFS{})
-	for _, tc := range []struct{ method, path, body string }{
-		{http.MethodPost, "/api/login", `{"login":"ivan","password":"********"}`},
-		{http.MethodPost, "/api/logout", ""},
-	} {
-		req := httptest.NewRequest(tc.method, tc.path, strings.NewReader(tc.body))
-		if tc.body != "" {
-			req.Header.Set("Content-Type", "application/json")
-		}
-		rec := httptest.NewRecorder()
-		h.ServeHTTP(rec, req)
-		if rec.Code != http.StatusNotImplemented {
-			t.Errorf("%s %s = %d %q, want 501", tc.method, tc.path, rec.Code, rec.Body.String())
-		}
-	}
-}
-
 func registerBody(name, email, username string) string {
 	b, _ := json.Marshal(map[string]string{"name": name, "email": email, "username": username, "password": "********"})
 	return string(b)
@@ -232,5 +214,81 @@ func TestMeWithoutValidSession(t *testing.T) {
 		if rec.Code != http.StatusUnauthorized || rec.Body.String() != `{"message":"Нужно войти"}`+"\n" {
 			t.Errorf("%s: GET /api/me = %d %q, want 401", tc.name, rec.Code, rec.Body.String())
 		}
+	}
+}
+
+// login отправляет запрос входа на localhost.
+func login(t *testing.T, h http.Handler, loginValue, password string) *httptest.ResponseRecorder {
+	t.Helper()
+	b, _ := json.Marshal(map[string]string{"login": loginValue, "password": password})
+	return send(t, h, "localhost:8080", http.MethodPost, "/api/login", string(b), "")
+}
+
+func TestLoginByUsernameOrEmailInAnyCase(t *testing.T) {
+	h := newHandler(t, fstest.MapFS{})
+	if rec := register(t, h, registerBody("Иван", "ivan@example.com", "ivan")); rec.Code != http.StatusCreated {
+		t.Fatalf("POST /api/register = %d %q", rec.Code, rec.Body.String())
+	}
+
+	want := `{"email":"ivan@example.com","name":"Иван","username":"ivan"}` + "\n"
+	for _, loginValue := range []string{"ivan", "IVAN", "ivan@example.com", "Ivan@Example.COM"} {
+		rec := login(t, h, loginValue, "********")
+		if rec.Code != http.StatusOK || rec.Body.String() != want {
+			t.Fatalf("login %q: POST /api/login = %d %q, want 200 %q", loginValue, rec.Code, rec.Body.String(), want)
+		}
+		cookie := sessionCookie(t, rec)
+		if !cookie.HttpOnly || cookie.SameSite != http.SameSiteLaxMode || cookie.MaxAge != 30*24*60*60 {
+			t.Errorf("login %q: session cookie = %+v", loginValue, cookie)
+		}
+		if me := getMe(t, h, cookie.Value); me.Code != http.StatusOK || me.Body.String() != want {
+			t.Errorf("login %q: GET /api/me = %d %q, want 200 %q", loginValue, me.Code, me.Body.String(), want)
+		}
+	}
+}
+
+func TestLoginRejectsWrongCredentialsTheSameWay(t *testing.T) {
+	h := newHandler(t, fstest.MapFS{})
+	if rec := register(t, h, registerBody("Иван", "ivan@example.com", "ivan")); rec.Code != http.StatusCreated {
+		t.Fatalf("POST /api/register = %d %q", rec.Code, rec.Body.String())
+	}
+
+	want := `{"message":"Неверный логин или пароль"}` + "\n"
+	for _, tc := range []struct{ name, login, password string }{
+		{"unknown owner", "petr", "********"},
+		{"wrong password", "ivan", "********x"},
+	} {
+		rec := login(t, h, tc.login, tc.password)
+		if rec.Code != http.StatusUnauthorized || rec.Body.String() != want {
+			t.Errorf("%s: POST /api/login = %d %q, want 401 %q", tc.name, rec.Code, rec.Body.String(), want)
+		}
+		if cookies := rec.Header().Values("Set-Cookie"); len(cookies) != 0 {
+			t.Errorf("%s: Set-Cookie = %q, want none", tc.name, cookies)
+		}
+	}
+}
+
+func TestLogoutEndsSession(t *testing.T) {
+	h := newHandler(t, fstest.MapFS{})
+	session := sessionCookie(t, register(t, h, registerBody("Иван", "ivan@example.com", "ivan"))).Value
+
+	rec := send(t, h, "localhost:8080", http.MethodPost, "/api/logout", "", session)
+
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("POST /api/logout = %d %q, want 204", rec.Code, rec.Body.String())
+	}
+	cleared := sessionCookie(t, rec)
+	if cleared.Value != "" || cleared.MaxAge >= 0 || cleared.Path != "/" {
+		t.Errorf("session cookie = %+v, want cleared", cleared)
+	}
+	if me := getMe(t, h, session); me.Code != http.StatusUnauthorized {
+		t.Errorf("GET /api/me after logout = %d %q, want 401", me.Code, me.Body.String())
+	}
+}
+
+func TestLogoutWithoutSession(t *testing.T) {
+	h := newHandler(t, fstest.MapFS{})
+	rec := send(t, h, "localhost:8080", http.MethodPost, "/api/logout", "", "")
+	if rec.Code != http.StatusNoContent {
+		t.Errorf("POST /api/logout = %d %q, want 204", rec.Code, rec.Body.String())
 	}
 }
