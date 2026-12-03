@@ -68,7 +68,8 @@ Generated, never edit by hand: `api/openapi.yaml`,
   account. Out of scope: external calendars, notifications.
 - Configuration comes from environment variables. Defaults live in the
   `[env]` section of `mise.toml`; local overrides go in `.env` (git-ignored,
-  loaded by mise). Every new variable is added to `.env.example`.
+  loaded by mise; shell variables lose to `[env]`, so `PORT=… mise run dev`
+  has no effect). Every new variable is added to `.env.example`.
 
 ## Agent skills
 
@@ -77,3 +78,5 @@ Generated, never edit by hand: `api/openapi.yaml`,
   `ready-for-human`, `wontfix` — `docs/agents/triage-labels.md`.
 - Domain docs: single-context, `GLOSSARY.md` and `docs/adr/` —
   `docs/agents/domain.md`.
+- Browser: Playwright MCP for user flows, Chrome DevTools MCP for network and
+  console diagnostics — `docs/agents/browser-mcp.md`.
