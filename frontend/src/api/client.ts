@@ -15,7 +15,9 @@ import type { RequestResult } from "./gen/client";
 export type { Booking, CreateBookingRequest, EventType, Owner, Slot };
 
 // Ответ функции SDK без throwOnError — тип из сгенерированного клиента: тело
-// успеха или ошибки и сам ответ сервера со статусом; T — тело успеха.
+// успеха или ошибки и сам ответ сервера со статусом; T — тело успеха. data
+// уточнён отдельно: сгенерированный тип ждёт карту «статус → тело», а не само
+// тело; какое из data и error заполнено, разбор решает по статусу ответа.
 type SdkResult<T = unknown> = Awaited<RequestResult<unknown, unknown, false>> & { data?: T };
 
 // unexpected — исключение для ответа, которого клиент не ждёт: сетевая ошибка
