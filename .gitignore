@@ -10,3 +10,5 @@ backend/internal/web/dist/*
 data/
 # Снимки и скриншоты Playwright MCP
 .playwright-mcp/
+# Кэш проверки типов TypeScript (tsc -b)
+*.tsbuildinfo
