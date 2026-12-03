@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.0](https://github.com/DolganoffVLD/ai-for-developers-project-386/compare/v0.1.0...v0.2.0) (2026-12-03)
+
+
+### Новое
+
+* **frontend:** добавить иконку страницы ([#71](https://github.com/DolganoffVLD/ai-for-developers-project-386/issues/71)) ([9114eb2](https://github.com/DolganoffVLD/ai-for-developers-project-386/commit/9114eb291376e1abec2bbf33a5eb269c1f078fb0))
+
 ## 0.1.0 (2026-12-03)
 
 
