@@ -54,6 +54,21 @@ func TestOverlappingStartIsConflictAndBackToBackIsAccepted(t *testing.T) {
 	}
 }
 
+func TestPartialOverlapOfDifferentDurationsIsConflict(t *testing.T) {
+	h := newHandler(t, fstest.MapFS{})
+	if rec := send(t, h, http.MethodPost, "/api/event-types", `{"id":"half-hour","title":"Получасовой звонок","durationMinutes":30}`); rec.Code != http.StatusCreated {
+		t.Fatalf("POST /api/event-types = %d %q, want 201", rec.Code, rec.Body.String())
+	}
+	if code := book(t, h, "consultation", "2026-12-08T07:00:00Z"); code != http.StatusCreated { // 10:00–11:00
+		t.Fatalf("consultation 10:00 = %d, want 201", code)
+	}
+
+	rec := send(t, h, http.MethodPost, "/api/bookings", bookingBody("half-hour", "2026-12-08T07:30:00Z", "Пётр", "petr@example.com")) // 10:30–11:00
+	if rec.Code != http.StatusConflict || rec.Body.String() != conflictBody+"\n" {
+		t.Errorf("half-hour 10:30 = %d %q, want 409 %s", rec.Code, rec.Body.String(), conflictBody)
+	}
+}
+
 func TestBookingsOfDifferentEventTypesDoNotOverlap(t *testing.T) {
 	h := newHandler(t, fstest.MapFS{})
 	if code := book(t, h, "consultation", "2026-12-08T07:00:00Z"); code != http.StatusCreated { // 10:00–11:00
