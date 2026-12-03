@@ -56,6 +56,9 @@ Generated, never edit by hand: `api/openapi.yaml`,
   its own PR, even when a spec names one branch for the whole feature; changes
   reach `main` only through a pull request. Push and create or merge PRs only
   when the owner asks.
+- PRs are squash-merged: the PR title becomes the commit on `main` and the
+  release-please changelog line, so it follows Conventional Commits; the PR
+  body becomes the commit body and ends with `Closes #N`.
 - Do not edit, rename or delete `.github/workflows/hexlet-check.yml`; do not
   rename the repository; never commit secrets or `.env` files.
 - Never disable a lint rule to get a change through. An exception is narrow
