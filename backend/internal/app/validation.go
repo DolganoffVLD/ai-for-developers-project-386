@@ -97,6 +97,8 @@ func writeValidationError(_ context.Context, err error, w http.ResponseWriter, _
 
 // writeDecodeError отвечает на тело, которое прошло схему, но не разобралось в Go-тип
 // (например, `30.0` в целом поле): тот же 422, что и у ошибок проверки по схеме, вместо 400.
+// Сообщение ищем по пути запроса: он совпадает с путём маршрута, пока у операций с телом
+// нет параметров в пути.
 func writeDecodeError(w http.ResponseWriter, r *http.Request, err error) {
 	fieldError := api.FieldError{Message: invalidRequestMessage}
 	var typeErr *json.UnmarshalTypeError
