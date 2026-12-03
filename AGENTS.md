@@ -12,7 +12,7 @@ Tool versions are pinned in `mise.toml`.
 |---|---|
 | `mise install` | Tools, npm dependencies, Playwright browser, git hooks |
 | `mise run dev` | Backend on `$PORT` (8080) and Vite on `$VITE_PORT` (5173) as background daemons; `mise run dev:stop` stops them |
-| `mise run gen` | Regenerate `api/openapi.yaml`, Go server and TS client from `api/main.tsp`, sqlc queries from `backend/internal/db` |
+| `mise run gen` | Regenerate `api/openapi.yaml`, Go server and TS client SDK from `api/main.tsp`, sqlc queries from `backend/internal/db` |
 | `mise run test` | `go test` and vitest |
 | `mise run e2e` | Build the app and run Playwright against it |
 | `mise run lint` | All linters, formatters and type checks (`hk check --all`) |
@@ -45,10 +45,10 @@ Generated, never edit by hand: `api/openapi.yaml`,
   [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/):
   `<type>(<scope>): <description>`, description in Russian, imperative,
   lowercase, no trailing period — `feat(booking): добавить форму записи гостя`.
-- Every commit references its ticket with a `Refs: #N` footer (`Refs: #N, #M`
-  for several); commitlint rejects commits without it, except release-please
-  `chore(main): release …` and merge commits. A PR closes its ticket with
-  `Closes #N` in the PR body, never in a commit.
+- Every commit on a ticket branch references its ticket with a `Refs: #N`
+  footer (`Refs: #N, #M` for several); commitlint rejects commits without it,
+  except release-please `chore(main): release …` and merge commits. Never put
+  `Closes #N` in a branch commit.
 - Start every task with `git fetch origin main`, then branch from and diff
   against `origin/main`, never the local `main`: it may be stale or checked
   out in another worktree.
@@ -58,7 +58,8 @@ Generated, never edit by hand: `api/openapi.yaml`,
   when the owner asks.
 - PRs are squash-merged: the PR title becomes the commit on `main` and the
   release-please changelog line, so it follows Conventional Commits; the PR
-  body becomes the commit body and ends with `Closes #N`.
+  body becomes the commit body and contains `Closes #N`, which closes the
+  ticket and is the squash commit's ticket reference.
 - Do not edit, rename or delete `.github/workflows/hexlet-check.yml`; do not
   rename the repository; never commit secrets or `.env` files.
 - Never disable a lint rule to get a change through. An exception is narrow
