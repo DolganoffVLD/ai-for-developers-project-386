@@ -154,7 +154,8 @@ mise run fix     # безопасные автоисправления
 
 Git-хуки ставятся при `mise install`: перед коммитом проверяются изменённые
 файлы и секреты, сообщение коммита — по
-[Conventional Commits](https://www.conventionalcommits.org/ru/v1.0.0/).
+[Conventional Commits](https://www.conventionalcommits.org/ru/v1.0.0/) и со
+ссылкой на тикет в футере `Refs: #N`.
 
 ---
 

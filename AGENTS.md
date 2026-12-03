@@ -45,6 +45,10 @@ Generated, never edit by hand: `api/openapi.yaml`,
   [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/):
   `<type>(<scope>): <description>`, description in Russian, imperative,
   lowercase, no trailing period — `feat(booking): добавить форму записи гостя`.
+- Every commit references its ticket with a `Refs: #N` footer (`Refs: #N, #M`
+  for several); commitlint rejects commits without it, except release-please
+  `chore(main): release …` and merge commits. A PR closes its ticket with
+  `Closes #N` in the PR body, never in a commit.
 - Start every task with `git fetch origin main`, then branch from and diff
   against `origin/main`, never the local `main`: it may be stale or checked
   out in another worktree.
