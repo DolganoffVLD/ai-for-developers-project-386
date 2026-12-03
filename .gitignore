@@ -8,3 +8,5 @@ backend/internal/web/dist/*
 .env
 # База SQLite по умолчанию (DATABASE_PATH)
 data/
+# Снимки и скриншоты Playwright MCP
+.playwright-mcp/
