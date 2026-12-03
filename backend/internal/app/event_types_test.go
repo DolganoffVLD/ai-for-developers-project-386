@@ -83,6 +83,8 @@ func TestCreateEventTypeRejectsInvalidFields(t *testing.T) {
 		{"long duration", eventTypeBody("call", "Звонок", "", 555), "durationMinutes", durationMessage},
 		{"duration off the 15-minute step", eventTypeBody("call", "Звонок", "", 20), "durationMinutes", durationMessage},
 		{"fractional duration", eventTypeBody("call", "Звонок", "", 22.5), "durationMinutes", durationMessage},
+		// Схема считает 30.0 целым, а разбор тела в int32 — нет: ответ тот же, что у остальных ошибок.
+		{"duration written as a float", `{"id":"call","title":"Звонок","durationMinutes":30.0}`, "durationMinutes", durationMessage},
 		{"body is not JSON", "not json", "", "Некорректный запрос"},
 	} {
 		rec := send(t, h, http.MethodPost, "/api/event-types", tc.body)

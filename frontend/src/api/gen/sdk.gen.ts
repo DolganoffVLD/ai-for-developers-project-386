@@ -20,8 +20,9 @@ export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends 
 
 /**
  * Записаться на слот. Подтверждения владельцем нет: бронирование принимается сразу.
- * Проверки по порядку: тип существует (404) → поля валидны (422) → старт допустим —
- * на сетке, в рабочий день, внутри рабочих часов и окна, позже текущего момента (422, поле `start`) →
+ * Проверки по порядку: форма запроса — поля по схеме (422) → тип существует (404) →
+ * имя не из одних пробелов (422, поле `guestName`) и старт допустим — на сетке, в рабочий день,
+ * внутри рабочих часов и окна, позже текущего момента (422, поле `start`) →
  * время не пересекается с другими бронированиями (409).
  */
 export const createBooking = <ThrowOnError extends boolean = false>(options: Options<CreateBookingData, ThrowOnError>): RequestResult<CreateBookingResponses, CreateBookingErrors, ThrowOnError> => (options.client ?? client).post<CreateBookingResponses, CreateBookingErrors, ThrowOnError>({

@@ -25,6 +25,7 @@ var fieldMessages = []fieldMessage{
 	{"/api/event-types", "title", api.EventTypeTitleMessage},
 	{"/api/event-types", "description", "Описание: до 1000 символов"},
 	{"/api/event-types", "durationMinutes", "Длительность: от 15 до 540 минут, кратно 15"},
+	{"/api/bookings", "eventTypeId", "Тип встречи: укажите id типа встречи"},
 	{"/api/bookings", "start", api.BookingStartMessage},
 	{"/api/bookings", "guestName", api.GuestNameMessage},
 	{"/api/bookings", "guestEmail", "Почта: адрес вида name@example.com, до 254 символов"},
@@ -91,6 +92,25 @@ func writeValidationError(_ context.Context, err error, w http.ResponseWriter, _
 		fieldErrors = append(fieldErrors, api.FieldError{Field: field, Message: message})
 	}
 
+	writeFieldErrors(w, fieldErrors)
+}
+
+// writeDecodeError отвечает на тело, которое прошло схему, но не разобралось в Go-тип
+// (например, `30.0` в целом поле): тот же 422, что и у ошибок проверки по схеме, вместо 400.
+// Сообщение ищем по пути запроса: он совпадает с путём маршрута, пока у операций с телом
+// нет параметров в пути.
+func writeDecodeError(w http.ResponseWriter, r *http.Request, err error) {
+	fieldError := api.FieldError{Message: invalidRequestMessage}
+	var typeErr *json.UnmarshalTypeError
+	if errors.As(err, &typeErr) {
+		if message, ok := messageFor(r.URL.Path, typeErr.Field); ok {
+			fieldError = api.FieldError{Field: typeErr.Field, Message: message}
+		}
+	}
+	writeFieldErrors(w, []api.FieldError{fieldError})
+}
+
+func writeFieldErrors(w http.ResponseWriter, fieldErrors []api.FieldError) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusUnprocessableEntity)
 	_ = json.NewEncoder(w).Encode(api.ValidationError{Errors: fieldErrors})
