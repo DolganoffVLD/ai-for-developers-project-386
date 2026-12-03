@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"maps"
 	"net/http"
+	"net/http/httptest"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -60,8 +61,9 @@ func TestBookingsOfDifferentEventTypesDoNotOverlap(t *testing.T) {
 		t.Fatalf("consultation 10:00 = %d, want 201", code)
 	}
 
-	if code := book(t, h, "intro", "2026-12-08T07:30:00Z"); code != http.StatusConflict { // 10:30–10:45
-		t.Errorf("intro 10:30 = %d, want 409", code)
+	rec := send(t, h, http.MethodPost, "/api/bookings", bookingBody("intro", "2026-12-08T07:30:00Z", "Пётр", "petr@example.com")) // 10:30–10:45
+	if rec.Code != http.StatusConflict || rec.Body.String() != conflictBody+"\n" {
+		t.Errorf("intro 10:30 = %d %q, want 409 %s", rec.Code, rec.Body.String(), conflictBody)
 	}
 }
 
@@ -140,6 +142,49 @@ func TestBookingRejectsInvalidGuestFields(t *testing.T) {
 	}
 }
 
+func TestBookingRejectsMissingOrNonStringEventTypeID(t *testing.T) {
+	h := newHandler(t, fstest.MapFS{})
+	const want = `{"errors":[{"field":"eventTypeId","message":"Тип встречи: укажите id типа встречи"}]}`
+	for _, tc := range []struct{ name, body string }{
+		{"missing", `{"start":"2026-12-08T07:00:00Z","guestName":"Анна","guestEmail":"anna@example.com"}`},
+		{"a number", `{"eventTypeId":42,"start":"2026-12-08T07:00:00Z","guestName":"Анна","guestEmail":"anna@example.com"}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			rec := send(t, h, http.MethodPost, "/api/bookings", tc.body)
+			if rec.Code != http.StatusUnprocessableEntity || rec.Body.String() != want+"\n" {
+				t.Errorf("POST /api/bookings = %d %q, want 422 %s", rec.Code, rec.Body.String(), want)
+			}
+		})
+	}
+}
+
+func TestBookingReportsEveryInvalidField(t *testing.T) {
+	h := newHandler(t, fstest.MapFS{})
+
+	rec := send(t, h, http.MethodPost, "/api/bookings", `{"start":"завтра в 10","guestName":"","guestEmail":"anna.example.com"}`)
+
+	// Порядок — как у проверки по схеме: сначала неверные значения, потом отсутствующие поля.
+	want := `{"errors":[` +
+		`{"field":"guestEmail","message":"Почта: адрес вида name@example.com, до 254 символов"},` +
+		`{"field":"guestName","message":"Имя: от 1 до 100 символов"},` +
+		`{"field":"start","message":"Это время недоступно для записи"},` +
+		`{"field":"eventTypeId","message":"Тип встречи: укажите id типа встречи"}]}`
+	if rec.Code != http.StatusUnprocessableEntity || rec.Body.String() != want+"\n" {
+		t.Errorf("POST /api/bookings = %d %q, want 422 %s", rec.Code, rec.Body.String(), want)
+	}
+}
+
+func TestBookingWithBodyNotJSONIsInvalid(t *testing.T) {
+	h := newHandler(t, fstest.MapFS{})
+
+	rec := send(t, h, http.MethodPost, "/api/bookings", "not json")
+
+	const want = `{"errors":[{"field":"","message":"Некорректный запрос"}]}`
+	if rec.Code != http.StatusUnprocessableEntity || rec.Body.String() != want+"\n" {
+		t.Errorf("POST /api/bookings = %d %q, want 422 %s", rec.Code, rec.Body.String(), want)
+	}
+}
+
 func TestConcurrentOverlappingBookingsAcceptExactlyOne(t *testing.T) {
 	conn := openDB(t, filepath.Join(t.TempDir(), "app.db"))
 	// Непересечение не должно зависеть от пула: снимаем ограничение db.Open в одно соединение.
@@ -153,22 +198,25 @@ func TestConcurrentOverlappingBookingsAcceptExactlyOne(t *testing.T) {
 		{"intro", "2026-12-08T07:30:00Z"},        // 10:30–10:45
 	}
 	const workers = 20
-	codes := make([]int, workers)
+	responses := make([]*httptest.ResponseRecorder, workers)
 	ready := make(chan struct{})
 	var wg sync.WaitGroup
 	for i := range workers {
 		r := requests[i%len(requests)]
 		wg.Go(func() {
 			<-ready
-			codes[i] = book(t, h, r.eventTypeID, r.start)
+			responses[i] = send(t, h, http.MethodPost, "/api/bookings", bookingBody(r.eventTypeID, r.start, "Анна", "anna@example.com"))
 		})
 	}
 	close(ready)
 	wg.Wait()
 
 	counts := map[int]int{}
-	for _, code := range codes {
-		counts[code]++
+	for _, rec := range responses {
+		counts[rec.Code]++
+		if rec.Code == http.StatusConflict && rec.Body.String() != conflictBody+"\n" {
+			t.Errorf("409 body = %q, want %s", rec.Body.String(), conflictBody)
+		}
 	}
 	want := map[int]int{http.StatusCreated: 1, http.StatusConflict: workers - 1}
 	if !maps.Equal(counts, want) {
