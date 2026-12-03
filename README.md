@@ -157,6 +157,12 @@ Git-хуки ставятся при `mise install`: перед коммитом
 [Conventional Commits](https://www.conventionalcommits.org/ru/v1.0.0/) и со
 ссылкой на тикет в футере `Refs: #N`.
 
+Релизы готовит [release-please](https://github.com/googleapis/release-please):
+после каждого слияния в `main` он открывает или обновляет release-PR с
+`CHANGELOG.md` по коммитам `feat`, `fix`, `perf` и `revert` и запускает на нём
+те же проверки. Слияние release-PR создаёт тег `vX.Y.Z` и GitHub Release;
+версии начинаются с 0.1.0. Настройки — в `release-please-config.json`.
+
 ---
 
 <details>

@@ -34,7 +34,7 @@ A change is done only when `mise run check` passes.
 Generated, never edit by hand: `api/openapi.yaml`,
 `backend/internal/api/api.gen.go`, `backend/internal/db/*.gen.go`,
 `frontend/src/api/schema.d.ts`,
-`package-lock.json`, `backend/go.sum`.
+`package-lock.json`, `backend/go.sum`, `CHANGELOG.md` (release-please).
 
 ## Rules
 
