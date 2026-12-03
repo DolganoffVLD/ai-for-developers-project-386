@@ -129,7 +129,7 @@ async function bookSlot(slot: string) {
 }
 
 test("гость выбирает слот, вводит имя и почту и видит экран успеха", async () => {
-  const fetchMock = stubApi({
+  const api = stubApi({
     booking: () =>
       json(201, {
         id: 1,
@@ -148,7 +148,7 @@ test("гость выбирает слот, вводит имя и почту и
   expect(screen.getByText("Консультация")).toBeInTheDocument();
   expect(screen.getByText("вторник, 8 декабря 2026 г.")).toBeInTheDocument();
   expect(screen.getByText("09:00–10:00 по Москве (UTC+3)")).toBeInTheDocument();
-  expect(fetchMock).toHaveBeenCalledWith(
+  expect(api).toHaveBeenCalledWith(
     "/api/bookings",
     expect.objectContaining({
       method: "POST",

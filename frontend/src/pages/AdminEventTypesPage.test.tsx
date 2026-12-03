@@ -71,7 +71,7 @@ test("созданный тип сразу появляется в списке"
     description: "Посмотрим ваш PR",
     durationMinutes: 45,
   };
-  const fetchMock = stubApi([intro], () => json(201, created));
+  const api = stubApi([intro], () => json(201, created));
   renderPage();
 
   await fillForm();
@@ -79,7 +79,7 @@ test("созданный тип сразу появляется в списке"
 
   expect(await screen.findByRole("link", { name: "/book/code-review" })).toBeInTheDocument();
   expect(screen.getAllByRole("listitem")).toHaveLength(2);
-  expect(fetchMock).toHaveBeenCalledWith(
+  expect(api).toHaveBeenCalledWith(
     "/api/event-types",
     expect.objectContaining({ method: "POST", body: created }),
   );
