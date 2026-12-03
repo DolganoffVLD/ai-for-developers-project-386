@@ -2,7 +2,7 @@ import { fireEvent, screen, within } from "@testing-library/react";
 import { Route, Routes } from "react-router";
 import { afterEach, expect, test, vi } from "vitest";
 
-import { json, renderAt } from "../test/utils";
+import { json, renderAt, stubFetch } from "../test/utils";
 import { AdminEventTypesPage } from "./AdminEventTypesPage";
 
 const intro = {
@@ -18,14 +18,11 @@ afterEach(() => {
 
 // stubApi подменяет fetch: список отдаёт types, ответ на создание задаёт тест.
 function stubApi(types: unknown[], createResponse: () => Response = () => json(500, {})) {
-  const fetchMock = vi.fn<typeof fetch>(async (input, init) => {
-    const url = input.toString();
-    if (url === "/api/event-types" && init?.method === "POST") return createResponse();
-    if (url === "/api/event-types") return json(200, types);
-    throw new Error(`unexpected request ${url}`);
+  return stubFetch((path, { method }) => {
+    if (path === "/api/event-types" && method === "POST") return createResponse();
+    if (path === "/api/event-types") return json(200, types);
+    throw new Error(`unexpected request ${method} ${path}`);
   });
-  vi.stubGlobal("fetch", fetchMock);
-  return fetchMock;
 }
 
 function renderPage() {
@@ -84,7 +81,7 @@ test("созданный тип сразу появляется в списке"
   expect(screen.getAllByRole("listitem")).toHaveLength(2);
   expect(fetchMock).toHaveBeenCalledWith(
     "/api/event-types",
-    expect.objectContaining({ method: "POST", body: JSON.stringify(created) }),
+    expect.objectContaining({ method: "POST", body: created }),
   );
   expect(screen.getByLabelText("Id")).toHaveValue("");
 });

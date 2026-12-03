@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { Route, Routes } from "react-router";
 import { afterEach, expect, test, vi } from "vitest";
 
-import { json, renderAt } from "../test/utils";
+import { json, renderAt, stubFetch } from "../test/utils";
 import { EventTypePage } from "./EventTypePage";
 
 afterEach(() => {
@@ -42,8 +42,8 @@ type Api = {
 
 function stubApi({ eventType = json(200, consultation), booking, slotsAfterBooking }: Api = {}) {
   let booked = false;
-  const fetchMock = vi.fn<typeof fetch>(async (input) => {
-    switch (input.toString()) {
+  return stubFetch((path) => {
+    switch (path) {
       case "/api/owner":
         return json(200, owner);
       case "/api/event-types/consultation":
@@ -55,10 +55,8 @@ function stubApi({ eventType = json(200, consultation), booking, slotsAfterBooki
         booked = true;
         return booking();
     }
-    throw new Error(`unexpected request ${input.toString()}`);
+    throw new Error(`unexpected request ${path}`);
   });
-  vi.stubGlobal("fetch", fetchMock);
-  return fetchMock;
 }
 
 function renderPage() {
@@ -154,12 +152,12 @@ test("гость выбирает слот, вводит имя и почту и
     "/api/bookings",
     expect.objectContaining({
       method: "POST",
-      body: JSON.stringify({
+      body: {
         eventTypeId: "consultation",
         start: "2026-12-08T06:00:00Z",
         guestName: "Анна Смирнова",
         guestEmail: "anna@example.com",
-      }),
+      },
     }),
   );
 });

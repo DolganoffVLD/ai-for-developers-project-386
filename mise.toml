@@ -81,10 +81,12 @@ description = "Сгенерированный код совпадает с ко�
 # Сравниваем файлы до и после генерации, а не с индексом git: так проверка
 # не падает локально на ещё не добавленных в индекс изменениях контракта.
 run = """
-files="api/openapi.yaml backend/internal/api/api.gen.go backend/internal/db/*.gen.go frontend/src/api/schema.d.ts"
-before=$(cat $files | shasum)
+# Каталог SDK сравниваем целиком: имена файлов и содержимое.
+files="api/openapi.yaml backend/internal/api/api.gen.go backend/internal/db/*.gen.go frontend/src/api/gen"
+snapshot() { find $files -type f | sort | while read -r f; do echo "$f"; cat "$f"; done | shasum; }
+before=$(snapshot)
 mise run gen
-if [ "$(cat $files | shasum)" != "$before" ]; then
+if [ "$(snapshot)" != "$before" ]; then
   echo "Сгенерированный код не совпадал с api/main.tsp — mise run gen его обновил:" >&2
   git diff --stat -- $files >&2
   exit 1
