@@ -2,7 +2,7 @@ import { screen, within } from "@testing-library/react";
 import { Route, Routes } from "react-router";
 import { afterEach, expect, test, vi } from "vitest";
 
-import { json, renderAt } from "../test/utils";
+import { json, renderAt, stubFetch } from "../test/utils";
 import { AdminBookingsPage } from "./AdminBookingsPage";
 
 afterEach(() => {
@@ -39,18 +39,15 @@ const bookings = [
 ];
 
 function stubApi(upcoming: unknown[]) {
-  vi.stubGlobal(
-    "fetch",
-    vi.fn<typeof fetch>(async (input) => {
-      switch (input.toString()) {
-        case "/api/owner":
-          return json(200, owner);
-        case "/api/bookings/upcoming":
-          return json(200, upcoming);
-      }
-      throw new Error(`unexpected request ${input.toString()}`);
-    }),
-  );
+  stubFetch((path) => {
+    switch (path) {
+      case "/api/owner":
+        return json(200, owner);
+      case "/api/bookings/upcoming":
+        return json(200, upcoming);
+    }
+    throw new Error(`unexpected request ${path}`);
+  });
 }
 
 function renderPage() {

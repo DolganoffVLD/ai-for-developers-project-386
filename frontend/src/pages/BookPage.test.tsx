@@ -2,7 +2,7 @@ import { screen, within } from "@testing-library/react";
 import { Route, Routes } from "react-router";
 import { afterEach, expect, test, vi } from "vitest";
 
-import { json, renderAt } from "../test/utils";
+import { json, renderAt, stubFetch } from "../test/utils";
 import { BookPage } from "./BookPage";
 
 afterEach(() => {
@@ -19,23 +19,20 @@ function renderPage() {
 }
 
 test("гость видит типы встреч с описанием и длительностью, каждый ведёт на свою страницу", async () => {
-  vi.stubGlobal(
-    "fetch",
-    vi.fn<typeof fetch>(async (input) => {
-      if (input.toString() === "/api/event-types") {
-        return json(200, [
-          {
-            id: "intro",
-            title: "Знакомство",
-            description: "Короткий звонок, чтобы познакомиться",
-            durationMinutes: 15,
-          },
-          { id: "consultation", title: "Консультация", durationMinutes: 60 },
-        ]);
-      }
-      throw new Error(`unexpected request ${input.toString()}`);
-    }),
-  );
+  stubFetch((path) => {
+    if (path === "/api/event-types") {
+      return json(200, [
+        {
+          id: "intro",
+          title: "Знакомство",
+          description: "Короткий звонок, чтобы познакомиться",
+          durationMinutes: 15,
+        },
+        { id: "consultation", title: "Консультация", durationMinutes: 60 },
+      ]);
+    }
+    throw new Error(`unexpected request ${path}`);
+  });
   renderPage();
 
   const [intro, consultation] = await screen.findAllByRole("listitem");

@@ -1,4 +1,6 @@
 [files]
 # api.gen.go сгенерирован oapi-codegen: в нём спецификация, встроенная как base64,
-# и случайные куски base64 typos принимает за опечатки. Исключение согласовано с владельцем.
-extend-exclude = ["backend/internal/api/api.gen.go"]
+# и случайные куски base64 typos принимает за опечатки. Каталог SDK фронтенда
+# сгенерирован @hey-api/openapi-ts: опечатку в нём не исправить руками, только в
+# контракте или генераторе. Исключения согласованы с владельцем (SDK — в #39).
+extend-exclude = ["backend/internal/api/api.gen.go", "frontend/src/api/gen/"]

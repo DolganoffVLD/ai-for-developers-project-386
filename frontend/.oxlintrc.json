@@ -11,5 +11,5 @@
       { "allow": ["**/*.css", "@testing-library/jest-dom/vitest"] }
     ]
   },
-  "ignorePatterns": ["src/api/schema.d.ts", "dist"]
+  "ignorePatterns": ["src/api/gen", "dist"]
 }
