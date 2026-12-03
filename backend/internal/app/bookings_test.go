@@ -40,16 +40,23 @@ func TestGuestBooksFreeSlot(t *testing.T) {
 
 const conflictBody = `{"message":"Это время уже занято. Выберите другой слот"}`
 
+// bookConflicting записывает второго гостя на тип eventTypeID со стартом start и
+// проверяет, что время занято: ответ 409 с телом conflictBody.
+func bookConflicting(t *testing.T, h http.Handler, eventTypeID, start string) {
+	t.Helper()
+	rec := send(t, h, http.MethodPost, "/api/bookings", bookingBody(eventTypeID, start, "Пётр", "petr@example.com"))
+	if rec.Code != http.StatusConflict || rec.Body.String() != conflictBody+"\n" {
+		t.Errorf("booking %s %s = %d %q, want 409 %s", eventTypeID, start, rec.Code, rec.Body.String(), conflictBody)
+	}
+}
+
 func TestOverlappingStartIsConflictAndBackToBackIsAccepted(t *testing.T) {
 	h := newHandler(t, fstest.MapFS{})
 	if code := book(t, h, "consultation", "2026-12-08T07:00:00Z"); code != http.StatusCreated { // 10:00–11:00
 		t.Fatalf("booking 10:00 = %d, want 201", code)
 	}
 
-	rec := send(t, h, http.MethodPost, "/api/bookings", bookingBody("consultation", "2026-12-08T07:30:00Z", "Пётр", "petr@example.com")) // 10:30
-	if rec.Code != http.StatusConflict || rec.Body.String() != conflictBody+"\n" {
-		t.Errorf("booking 10:30 = %d %q, want 409 %s", rec.Code, rec.Body.String(), conflictBody)
-	}
+	bookConflicting(t, h, "consultation", "2026-12-08T07:30:00Z")                               // 10:30
 	if code := book(t, h, "consultation", "2026-12-08T08:00:00Z"); code != http.StatusCreated { // 11:00, встык
 		t.Errorf("booking 11:00 = %d, want 201", code)
 	}
@@ -64,10 +71,7 @@ func TestPartialOverlapOfDifferentDurationsIsConflict(t *testing.T) {
 		t.Fatalf("consultation 10:00 = %d, want 201", code)
 	}
 
-	rec := send(t, h, http.MethodPost, "/api/bookings", bookingBody("half-hour", "2026-12-08T07:30:00Z", "Пётр", "petr@example.com")) // 10:30–11:00
-	if rec.Code != http.StatusConflict || rec.Body.String() != conflictBody+"\n" {
-		t.Errorf("half-hour 10:30 = %d %q, want 409 %s", rec.Code, rec.Body.String(), conflictBody)
-	}
+	bookConflicting(t, h, "half-hour", "2026-12-08T07:30:00Z") // 10:30–11:00
 }
 
 func TestBookingsOfDifferentEventTypesDoNotOverlap(t *testing.T) {
@@ -76,10 +80,7 @@ func TestBookingsOfDifferentEventTypesDoNotOverlap(t *testing.T) {
 		t.Fatalf("consultation 10:00 = %d, want 201", code)
 	}
 
-	rec := send(t, h, http.MethodPost, "/api/bookings", bookingBody("intro", "2026-12-08T07:30:00Z", "Пётр", "petr@example.com")) // 10:30–10:45
-	if rec.Code != http.StatusConflict || rec.Body.String() != conflictBody+"\n" {
-		t.Errorf("intro 10:30 = %d %q, want 409 %s", rec.Code, rec.Body.String(), conflictBody)
-	}
+	bookConflicting(t, h, "intro", "2026-12-08T07:30:00Z") // 10:30–10:45
 }
 
 func TestBookedTimeDisappearsFromFreeSlotsOfAllEventTypes(t *testing.T) {
