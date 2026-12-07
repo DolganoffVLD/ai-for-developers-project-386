@@ -4,6 +4,9 @@
 
 Разработайте совместно с ИИ сервис для бронирования календаря
 
+Приложение: <https://web-production-6020d827.up.railway.app> (Railway,
+[подробнее](#деплой)).
+
 Учебный проект Хекслета: <https://ru.hexlet.io/programs/ai-for-developers>
 Как это должно работать: <https://files.hexlet.app/a/2ipc5m>
 
@@ -83,7 +86,8 @@
   [hk](https://hk.jdx.dev/) (git-хуки), проверки по
   [dev-guardrails](https://github.com/mokevnin/dev-quality-gates).
 - **Деплой** — один Docker-контейнер отдаёт API и SPA
-  ([ADR](docs/adr/0002-single-container.md)).
+  ([ADR](docs/adr/0002-single-container.md)) на
+  [Railway](https://railway.com/).
 
 Решения и их причины — в [docs/adr](docs/adr), термины — в
 [GLOSSARY.md](GLOSSARY.md).
@@ -141,6 +145,32 @@ mise run mock       # мок API по контракту на :4010
 docker build -t call-calendar .
 docker run --rm -p 8080:8080 call-calendar   # http://localhost:8080
 ```
+
+## Деплой
+
+Публичная ссылка: <https://web-production-6020d827.up.railway.app>
+
+Сервис `web` в проекте Railway `call-calendar` собирается по `Dockerfile` из
+ветки `main` и передеплоивается после каждого слияния. Порт задаёт Railway
+через переменную `PORT`, приложение слушает её. Healthcheck — `GET /api/health`.
+
+**Данные сбрасываются.** У сервиса нет volume: SQLite лежит в `/tmp`
+контейнера и обнуляется при каждом деплое и перезапуске, после чего снова
+создаются демо-типы встреч ([ADR](docs/adr/0003-sqlite-ephemeral.md)).
+Засыпание сервиса выключено, поэтому без трафика данные не теряются.
+
+### Railway MCP
+
+Агенту Claude Code сервер Railway MCP нужен, чтобы смотреть и настраивать
+деплой. Он объявлен в проектном [.mcp.json](.mcp.json)
+(`https://mcp.railway.com`) и не содержит секретов. Чтобы подключить:
+
+1. Запустите `claude` в корне репозитория и одобрите проектные MCP-серверы.
+2. Выполните `/mcp`, выберите `railway` и войдите в Railway в браузере через
+   OAuth.
+
+Токен хранит Claude Code у вас локально, в репозиторий он не попадает. Ключи
+и токены Railway не коммитьте.
 
 ## Проверки
 
